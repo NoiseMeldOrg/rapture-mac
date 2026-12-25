@@ -59,6 +59,21 @@ final class MenuTruthTests: XCTestCase {
         assertNotWorking(app, "nothing can arrive any more")
     }
 
+    // MARK: - Before an update
+
+    func testDuringTheWaitForAnUpdateNewNotesWait() {
+        let app = workingApp()
+        app.work.stopTakingWork()
+        XCTAssertEqual(app.statusLine.primary, "Rapture is about to update.")
+        XCTAssertEqual(app.statusLine.detail, "New notes wait and are saved right after.")
+        XCTAssertNotEqual(app.statusLine.kind, .capturing, "no green check")
+        app.recordError("The disk is full", source: .capture)
+        XCTAssertEqual(app.statusLine.kind, .error, "a problem still comes first")
+        app.clearError(source: .capture)
+        app.work.takeWorkAgain()
+        XCTAssertEqual(app.statusLine.kind, .capturing)
+    }
+
     // MARK: - A note that keeps failing
 
     private final class Writer: FileWriting, @unchecked Sendable {

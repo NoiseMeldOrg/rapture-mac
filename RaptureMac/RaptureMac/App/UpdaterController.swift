@@ -110,6 +110,16 @@ final class UpdaterController {
         updater.checkForUpdatesInBackground()
     }
 
+    /// "Reopen Rapture" while an update is ready or on its way. The update's
+    /// own restart opens the app again; a second one could come too early, and
+    /// then nothing opens. False when there is no update to do it.
+    func restartsForAnUpdate() -> Bool {
+        if updates.phase != .idle { return true }
+        guard let installNow = bridge.installNow else { return false }
+        installNow()
+        return true
+    }
+
     // MARK: - For the person
 
     /// "Update" in the menu and in Settings: the window with what's new, or,
@@ -226,6 +236,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let updates = Self.updates, !Self.macIsShuttingDown else { return .terminateNow }
         return updates.holdQuit { sender.reply(toApplicationShouldTerminate: true) } ? .terminateLater : .terminateNow
+    }
+
+    /// Quit in the menu. While the app already waits to quit, macOS may not ask
+    /// a second time, so this one goes straight through.
+    static func quit() {
+        if let updates, updates.isHoldingQuit { updates.quitNow() } else { NSApp.terminate(nil) }
     }
 
     /// Logging out, restarting and shutting down go ahead as they always did.

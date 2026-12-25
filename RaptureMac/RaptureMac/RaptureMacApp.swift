@@ -21,8 +21,11 @@ struct RaptureMacApp: App {
         updates.isBusyWithPerson = { [weak state] in state?.openGuides.isEmpty == false || NSApp.modalWindow != nil }
         updates.prepareForRestart = { [weak pipeline] in pipeline?.linkEnrichment.saveForRestart() }
         updates.carryOn = { [weak pipeline] in pipeline?.linkEnrichment.resume() }
+        updates.quit = { NSApp.terminate(nil) }
         AppDelegate.updates = updates
-        _updater = State(wrappedValue: UpdaterController(updates: updates))
+        let updater = UpdaterController(updates: updates)
+        AppRelauncher.restartsForAnUpdate = { [weak updater] in updater?.restartsForAnUpdate() ?? false }
+        _updater = State(wrappedValue: updater)
     }
 
     var body: some Scene {
@@ -60,6 +63,7 @@ struct RaptureMacApp: App {
 
         Window("Updating Rapture", id: "updating") {
             UpdateWaitView()
+                .environment(appState)
                 .environment(updater)
         }
         .windowResizability(.contentSize)
@@ -117,8 +121,9 @@ private struct MenuBarLabel: View {
             }
             .onChange(of: appState.openGuides) { startUpdatesIfFree() }
             .onChange(of: updater.updates.phase) { _, phase in
-                Task { await showWaiting(phase) }
+                if phase != .finishingWork { dismissWindow(id: "updating") }
             }
+            .onChange(of: updater.updates.waits) { Task { await showWaiting() } }
             .onChange(of: appState.permissionState) { _, newValue in
                 presentPermissionsIfNeeded(newValue)
             }
@@ -150,8 +155,12 @@ private struct MenuBarLabel: View {
     /// inside the menu).
     private var systemIconName: String? {
         let line = appState.statusLine
-        // Before the first launch check finishes there is no problem to flag.
-        return line.kind == .capturing || line.kind == .starting ? nil : line.iconName
+        switch line.kind {
+        // Before the first launch check finishes, and while an update waits,
+        // there is no problem to flag.
+        case .capturing, .starting, .aboutToUpdate: return nil
+        default: return line.iconName
+        }
     }
 
     private var accessibilityStatus: String {
@@ -192,8 +201,7 @@ private struct MenuBarLabel: View {
     }
 
     /// Says what the update waits for, unless it is over in a moment.
-    private func showWaiting(_ phase: UpdateCoordinator.Phase) async {
-        guard phase == .finishingWork else { return dismissWindow(id: "updating") }
+    private func showWaiting() async {
         try? await Task.sleep(for: .seconds(1))
         guard updater.updates.phase == .finishingWork else { return }
         NSApp.activate(ignoringOtherApps: true)

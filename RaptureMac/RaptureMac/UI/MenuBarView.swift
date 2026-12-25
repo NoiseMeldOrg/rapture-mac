@@ -174,7 +174,7 @@ struct MenuBarView: View {
     private func statusTint(_ kind: MenuBarStatus.Kind) -> Color {
         switch kind {
         case .capturing: return .green
-        case .paused, .starting: return .secondary
+        case .paused, .starting, .aboutToUpdate: return .secondary
         default: return .orange
         }
     }
@@ -300,7 +300,7 @@ struct MenuBarView: View {
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
 
-            Button(action: { NSApp.terminate(nil) }) {
+            Button(action: { AppDelegate.quit() }) {
                 rowLabel("Quit Rapture", symbol: "power")
             }
             .buttonStyle(.plain)

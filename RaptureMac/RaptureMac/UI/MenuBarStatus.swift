@@ -6,8 +6,8 @@ import Foundation
 /// Priority (highest first): setup not finished > nothing switched on > Full
 /// Disk Access > the first check still running > paused > a note that couldn't
 /// be saved > notes drive missing > any other error that stops notes > notes
-/// from the iPhone app not arriving > replies blocked > any other error >
-/// working. Anything that stops notes from being saved outranks anything that
+/// from the iPhone app not arriving > replies blocked > any other error > an
+/// update about to restart the app > working. Anything that stops notes from being saved outranks anything that
 /// doesn't, and "Working" is said only when nothing is known to be stuck.
 /// Pure so the order and the words can be unit-tested without a SwiftUI host.
 enum MenuBarStatus {
@@ -32,6 +32,8 @@ enum MenuBarStatus {
         case destinationOffline
         case iPhoneNotesStuck
         case error
+        /// No new note is taken until the app has restarted.
+        case aboutToUpdate
     }
 
     struct Line: Equatable {
@@ -54,6 +56,7 @@ enum MenuBarStatus {
         repliesOff: Bool = false,
         iPhoneAppOn: Bool = true,
         iPhoneNotes: IPhoneNotes = .fine,
+        takesNewNotes: Bool = true,
         setup: SetupProgress? = nil,
         hasReadMessagesBefore: Bool = false,
         hasSavedNotes: Bool = true
@@ -127,6 +130,11 @@ enum MenuBarStatus {
         }
         if let urgent {
             return problem(urgent, icon: warning)
+        }
+        guard takesNewNotes else {
+            return Line(
+                kind: .aboutToUpdate, primary: "Rapture is about to update.",
+                detail: "New notes wait and are saved right after.", fix: nil, iconName: "clock")
         }
         guard hasSavedNotes else {
             return Line(
@@ -216,6 +224,7 @@ extension AppState {
             repliesOff: settings.settings.replyMode == .off,
             iPhoneAppOn: settings.settings.relayEnabled,
             iPhoneNotes: iPhoneNotes,
+            takesNewNotes: work.acceptsNewWork,
             setup: state.state.setup,
             hasReadMessagesBefore: state.state.hasReadMessagesBefore,
             hasSavedNotes: state.state.lastCaptureAt != nil || activity.lastNote != nil

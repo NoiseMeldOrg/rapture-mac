@@ -34,15 +34,22 @@ struct UpdateLine: View {
 
 /// The small window after Install while a note is still being saved.
 struct UpdateWaitView: View {
+    @Environment(AppState.self) private var appState
     @Environment(UpdaterController.self) private var updater
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             ProgressView().controlSize(.small)
             VStack(alignment: .leading, spacing: 4) {
                 Text(updater.updates.phase == .restarting ? UpdateWords.restarting : UpdateWords.finishing)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingHelp("You can close this window. Notes that arrive now are saved after the update.")
+                SettingHelp(UpdateWords.arrivingNotes)
+                if updater.updates.offersQuit {
+                    SettingHelp(appState.work.counts[.folderMove] == nil ? UpdateWords.wayOut : UpdateWords.wayOutOfAMove)
+                        .padding(.top, 10)
+                    Button("Quit Now") { updater.updates.quitNow() }
+                        .padding(.top, 4)
+                }
             }
         }
         .padding(24)

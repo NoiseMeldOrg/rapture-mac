@@ -203,6 +203,101 @@ final class UpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual([installed, mayGo], [0, 1])
     }
 
+    // MARK: - The way out
+
+    func testASecondQuitGoesAtOnce() {
+        updates.willInstallOnQuit("1.0.200")
+        work.begin(.transcript) // and it never ends
+        XCTAssertTrue(updates.holdQuit {})
+        XCTAssertFalse(updates.holdQuit {}, "the second Quit goes through")
+    }
+
+    func testTheWindowOffersAWayOutAfterThirtySeconds() async {
+        var asked: [TimeInterval] = [], pass: CheckedContinuation<Void, Never>?
+        updates = UpdateCoordinator(work: work, sleep: { @MainActor seconds in
+            asked.append(seconds)
+            await withCheckedContinuation { pass = $0 }
+        })
+        work.begin(.transcript)
+        _ = updates.holdRestart {}
+        await settle()
+        XCTAssertEqual(asked, [30])
+        XCTAssertFalse(updates.offersQuit, "most waits are over long before")
+        pass?.resume()
+        await settle()
+        XCTAssertTrue(updates.offersQuit)
+    }
+
+    func testAWaitThatIsOverOffersNothing() async {
+        work.begin(.notes)
+        _ = updates.holdRestart {}
+        await settle()
+        XCTAssertTrue(updates.offersQuit)
+        work.end(.notes)
+        await settle()
+        XCTAssertFalse(updates.offersQuit, "it restarts now")
+    }
+
+    func testQuitNowWhileAnInstallWaits() {
+        var quits = 0
+        updates.quit = { [unowned self] in
+            quits += 1
+            XCTAssertFalse(updates.holdQuit {}, "this quit is not held")
+        }
+        work.begin(.transcript)
+        _ = updates.holdRestart {}
+        updates.quitNow()
+        XCTAssertEqual(quits, 1)
+    }
+
+    func testQuitNowWhileAQuitWaitsLetsThatOneGoOnce() async {
+        updates.willInstallOnQuit("1.0.200")
+        work.begin(.notes)
+        var mayGo = 0, quits = 0
+        updates.quit = { quits += 1 }
+        XCTAssertTrue(updates.holdQuit { mayGo += 1 })
+        updates.quitNow()
+        XCTAssertEqual([mayGo, quits], [1, 0])
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual(mayGo, 1, "macOS is answered once")
+    }
+
+    func testAskingAgainBringsTheWindowBack() {
+        work.begin(.notes)
+        _ = updates.holdRestart {}
+        XCTAssertEqual(updates.waits, 1)
+        _ = updates.holdQuit {}
+        XCTAssertEqual(updates.waits, 2)
+    }
+
+    // MARK: - Reopen Rapture
+
+    func testItOpensOnlyAfterTheOldOneIsGone() async throws {
+        let opened = FileManager.default.temporaryDirectory.appendingPathComponent("opened-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: opened) }
+        // An app that takes its time to quit.
+        let old = Process()
+        old.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        old.arguments = ["2.5"]
+        try old.run()
+        AppRelauncher.reopen(opened.path, after: old.processIdentifier, with: "/usr/bin/touch")
+        try await Task.sleep(for: .seconds(1.8))
+        XCTAssertTrue(old.isRunning)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: opened.path), "one second was too early")
+        for _ in 0..<60 where !FileManager.default.fileExists(atPath: opened.path) { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(old.isRunning)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: opened.path))
+    }
+
+    func testWithAnUpdateOnItsWayTheUpdateOpensTheApp() {
+        let updater = UpdaterController(updates: updates)
+        XCTAssertFalse(updater.restartsForAnUpdate(), "no update, so the button does it")
+        work.begin(.notes)
+        _ = updates.holdRestart {}
+        XCTAssertTrue(updater.restartsForAnUpdate())
+    }
+
     // MARK: - Under tests
 
     func testTheUpdaterIsInertHere() {

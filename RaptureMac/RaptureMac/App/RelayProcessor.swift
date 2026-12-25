@@ -86,6 +86,16 @@ final class RelayProcessor {
         return now.timeIntervalSince(last) >= failureRetryBackoff
     }
 
+    /// Of files that iCloud lists but has not delivered: those that are saved
+    /// already. They are not worth bringing, and nobody waits for them.
+    func alreadySaved(_ files: [String: Date?]) -> Set<String> {
+        Set(files.filter { name, date in
+            guard let entry = ledger.entry(relayFilename: name) else { return false }
+            return RelayFiledLedger.isOnlyACopy(
+                entry, date: date, isKnownMeeting: meetingLedger.entry(relayFilename: name) != nil)
+        }.keys)
+    }
+
     func process(batch: RelayScanBatch) async {
         await appState.captureGate.withLock {
             await self.processLocked(batch)
@@ -358,6 +368,8 @@ final class RelayProcessor {
             return
         }
         guard FileManager.default.fileExists(atPath: candidate.txtURL.path) else { return }
+        // Before reading: if it changes meanwhile, the newer one counts as new.
+        let fileDate = Self.modificationDate(of: candidate.txtURL)
 
         let data: Data
         do {
@@ -411,7 +423,7 @@ final class RelayProcessor {
             }
             if !updated.relayFilenames.contains(name) { updated.relayFilenames.append(name) }
             meetingLedger.upsert(updated)
-            ledger.record(relayFilename: name)
+            ledger.record(relayFilename: name, fileDate: fileDate, isMeetingPart: true)
             if audioAttached, let audioURL = candidate.audioURL {
                 ledger.record(relayFilename: audioURL.lastPathComponent)
             }
@@ -473,7 +485,7 @@ final class RelayProcessor {
             }
             // Record before delete: same crash-window rule as ordinary notes.
             meetingLedger.upsert(updated)
-            ledger.record(relayFilename: name)
+            ledger.record(relayFilename: name, fileDate: fileDate, isMeetingPart: true)
             if audioCopied, let audioURL = candidate.audioURL {
                 ledger.record(relayFilename: audioURL.lastPathComponent)
             }

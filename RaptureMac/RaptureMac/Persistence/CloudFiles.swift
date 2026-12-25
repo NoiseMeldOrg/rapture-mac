@@ -9,7 +9,8 @@ import OSLog
 /// for the download, which may never come. So before any file in the iCloud
 /// relay or in the notes folder is read, it is looked at here: one that isn't
 /// here yet is asked for and left alone, and every read and copy runs on a
-/// thread of its own, never on the main thread.
+/// thread of its own, never on the main thread. In the relay, where the notes
+/// from the iPhone arrive, `RelayFetcher` also reads it to make iCloud bring it.
 ///
 /// macOS sets the flag itself and lets nobody else set it, so tests put their
 /// own answers in.

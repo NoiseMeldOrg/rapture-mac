@@ -237,6 +237,9 @@ final class Pipeline {
             enabledProvider: {
                 await MainActor.run { appState.settings.settings.relayEnabled }
             },
+            alreadySaved: { [weak processor] files in
+                await MainActor.run { processor?.alreadySaved(files) ?? [] }
+            },
             onStatus: { status in
                 await MainActor.run { appState.relayStatus = status }
             },

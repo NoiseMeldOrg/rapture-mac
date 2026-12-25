@@ -51,6 +51,7 @@ final class RelayWatcher {
 
     private let folder: URL
     private let cloud: CloudFiles
+    private let fetcher = RelayFetcher()
     private var pollTask: Task<Void, Never>?
 
     init(folder: URL, cloud: CloudFiles = .live) {
@@ -60,18 +61,22 @@ final class RelayWatcher {
 
     /// Starts the polling loop. `enabledProvider` is read every tick, so the
     /// Settings toggle needs no watcher restart: disabled ticks post `.off` and skip
-    /// the scan. `onStatus` receives deduplicated status changes.
+    /// the scan. `onStatus` receives deduplicated status changes. `alreadySaved`
+    /// picks from undelivered files, given with their dates, those that need not
+    /// be brought (see `RelayProcessor.alreadySaved`).
     func batches(
         enabledProvider: @escaping @Sendable () async -> Bool,
+        alreadySaved: @escaping @Sendable ([String: Date?]) async -> Set<String> = { _ in [] },
         onStatus: @escaping @Sendable (RelayStatus) async -> Void,
         onWaitingSince: @escaping @Sendable (Date?) async -> Void = { _ in }
     ) -> AsyncStream<RelayScanBatch> {
         // Newest-only buffering: each batch is a full re-derivable snapshot, so a
         // stale queued snapshot is worthless once a newer one exists.
         let (stream, continuation) = AsyncStream<RelayScanBatch>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let folder = self.folder, cloud = self.cloud
+        let folder = self.folder, cloud = self.cloud, fetcher = self.fetcher
         pollTask = Task.detached(priority: .utility) {
             var firstSeen: [String: Date] = [:]
+            var firstScan: Date?
             var lastPosted: RelayStatus?
             var lastWaitingSince: Date??
 
@@ -93,15 +98,31 @@ final class RelayWatcher {
             while !Task.isCancelled {
                 if await !enabledProvider() {
                     firstSeen = [:]
+                    firstScan = nil
                     await post(.off)
                     await postWaitingSince(nil)
                 } else if let entries = try? FileManager.default.contentsOfDirectory(atPath: folder.path) {
                     let undelivered = Set(entries.filter { cloud.isUndelivered(folder.appendingPathComponent($0)) })
-                    let plan = Self.plan(entries: entries, undelivered: undelivered, firstSeen: firstSeen, now: Date())
-                    firstSeen = plan.newFirstSeen
-                    for name in plan.placeholdersToNudge {
-                        cloud.ask(folder.appendingPathComponent(name))
+                    let away = undelivered.union(entries.filter { Self.placeholderTarget($0) != nil })
+                    var saved: Set<String> = []
+                    if !away.isEmpty {
+                        saved = await alreadySaved(Dictionary(away.map { entry in
+                            let date = (try? FileManager.default.attributesOfItem(
+                                atPath: folder.appendingPathComponent(entry).path))?[.modificationDate] as? Date
+                            return (Self.placeholderTarget(entry) ?? entry, date)
+                        }, uniquingKeysWith: { first, _ in first }))
                     }
+                    let now = Date()
+                    let plan = Self.plan(
+                        entries: entries.filter { !away.contains($0) || !saved.contains(Self.placeholderTarget($0) ?? $0) },
+                        undelivered: undelivered, firstSeen: firstSeen, now: now)
+                    firstSeen = plan.newFirstSeen
+                    let running = firstScan ?? now
+                    firstScan = running
+                    fetcher.fetch(
+                        plan.placeholdersToNudge,
+                        arrivals: Set(plan.newFirstSeen.filter { $0.value > running }.keys),
+                        in: folder, cloud: cloud)
                     if plan.placeholdersToNudge.isEmpty {
                         await post(.watching)
                     } else {
@@ -126,6 +147,7 @@ final class RelayWatcher {
                     // Folder absent (or unreadable): it appears only after the first
                     // iPhone send, so this is the normal idle state, not an error.
                     firstSeen = [:]
+                    firstScan = nil
                     await post(.waitingForFolder)
                     await postWaitingSince(nil)
                 }

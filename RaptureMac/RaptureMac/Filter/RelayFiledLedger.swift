@@ -32,14 +32,23 @@ final class RelayFiledLedger {
         self.clock = clock
     }
 
-    func record(relayFilename: String) {
+    func record(relayFilename: String, fileDate: Date? = nil, isMeetingPart: Bool = false) {
         let now = clock()
         stateStore.update { state in
             state.relayFiledRecords = Self.appendEntry(
                 into: state.relayFiledRecords,
                 relayFilename: relayFilename,
+                fileDate: fileDate,
+                isMeetingPart: isMeetingPart,
                 now: now
             )
+        }
+    }
+
+    func entry(relayFilename: String) -> RelayFiledEntry? {
+        let now = clock()
+        return stateStore.state.relayFiledRecords.last {
+            $0.relayFilename == relayFilename && $0.filedAt.addingTimeInterval(Self.ttl) > now
         }
     }
 
@@ -56,16 +65,37 @@ final class RelayFiledLedger {
     nonisolated static func appendEntry(
         into entries: [RelayFiledEntry],
         relayFilename: String,
+        fileDate: Date? = nil,
+        isMeetingPart: Bool? = nil,
         now: Date
     ) -> [RelayFiledEntry] {
         var kept = entries.filter { $0.filedAt.addingTimeInterval(ttl) > now }
         // Refresh an existing key instead of appending a duplicate.
         kept.removeAll { $0.relayFilename == relayFilename }
-        kept.append(RelayFiledEntry(relayFilename: relayFilename, filedAt: now))
+        kept.append(RelayFiledEntry(relayFilename: relayFilename, filedAt: now, fileDate: fileDate, isMeetingPart: isMeetingPart))
         if kept.count > capacity {
             kept.removeFirst(kept.count - capacity)
         }
         return kept
+    }
+
+    /// True for a file that iCloud lists again although it is saved: bringing
+    /// it would only be to throw it away. When in doubt it is brought. A small
+    /// file too many costs nothing, a summary too few is lost.
+    nonisolated static func isOnlyACopy(
+        _ entry: RelayFiledEntry, date: Date?, isKnownMeeting: Bool
+    ) -> Bool {
+        // A recording is never saved a second time under the same name.
+        if entry.relayFilename.lowercased().hasSuffix(".m4a") { return true }
+        // An ordinary note goes by its name alone, like in `RelayProcessor`.
+        if entry.isMeetingPart == false { return true }
+        if entry.isMeetingPart == true || isKnownMeeting {
+            // state.json keeps whole seconds.
+            guard let date, let filed = entry.fileDate else { return false }
+            return abs(date.timeIntervalSince(filed)) < 1.5
+        }
+        guard let date else { return false }
+        return date <= entry.filedAt
     }
 
     nonisolated static func matches(

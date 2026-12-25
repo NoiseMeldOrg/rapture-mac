@@ -111,7 +111,7 @@ final class Replier {
         case (.all, .success):
             return "✅ Saved" + Self.handoffSuffix(handoff) + Self.missingAttachmentSuffix(missingAttachments)
         case (_, .failure(let reason)):
-            return "✗ \(reason)"
+            return "✗ Not saved yet. \(NoteWords.sentence(reason))"
         case (_, .unavailable):
             // Momentary: the caller spools the capture and sends the queued reply.
             return nil
@@ -144,14 +144,14 @@ final class Replier {
         guard replyMode == .all else { return nil }
         // Captures also queue behind an older queued capture that won't file
         // (order is kept), with the drive online. Saying "offline" then is wrong.
-        return destinationOffline ? "✅ Queued — destination offline" : "✅ Queued — waiting for an earlier note"
+        return destinationOffline ? spooledOffline : spooledBehind
     }
 
     nonisolated static func composeCatchupText(successCount: Int, failureCount: Int) -> String {
         if failureCount > 0 {
-            return "📥 Caught up: \(successCount) notes (\(failureCount) failed)"
+            return "📥 Caught up: \(NoteWords.count(successCount, "note", "notes")) (\(failureCount) not saved)"
         }
-        return "📥 Caught up: \(successCount) notes"
+        return "📥 Caught up: \(NoteWords.count(successCount, "note", "notes"))"
     }
 
     /// Whether a catch-up summary should be sent at all. A catch-up batch that
@@ -170,6 +170,12 @@ final class Replier {
         if let guid = selfChatGuid { return .chat(guid) }
         return .notification
     }
+
+    /// The replies for a note that waits on this Mac. `MessageFilter` matches
+    /// these exact texts, so an iCloud copy of one never becomes a note.
+    nonisolated static let spooledOffline = "✅ Saved for later · your notes drive isn't connected"
+    nonisolated static let spooledBehind = "✅ Saved for later · an earlier note goes first"
+    nonisolated static let replyFailed = "Messages didn't send “✅ Saved”. Check that you can send a text from this Mac."
 
     private func sendChat(chatGuid: String, text: String) async {
         // One-shot pre-prompt before the very first send.
@@ -198,14 +204,14 @@ final class Replier {
                     appState.automationPermissionState = .required
                     AutomationPrompt.showDenied()
                 }
-                appState.recordError("Automation permission needed for Messages", source: .reply)
+                appState.recordError("Your Mac is blocking the “✅ Saved” replies.", source: .reply)
             } else {
                 Self.log.error("Send failed: \(err.userFacingMessage, privacy: .public)")
-                appState.recordError("Reply failed: \(err.userFacingMessage)", source: .reply)
+                appState.recordError(Self.replyFailed, source: .reply, technical: err.userFacingMessage)
             }
         } catch {
             Self.log.error("Send failed: \(error.localizedDescription, privacy: .public)")
-            appState.recordError("Reply failed: \(error.localizedDescription)", source: .reply)
+            appState.recordError(Self.replyFailed, source: .reply, technical: error.localizedDescription)
         }
     }
 }

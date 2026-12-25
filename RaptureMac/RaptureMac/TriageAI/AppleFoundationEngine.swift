@@ -29,7 +29,7 @@ final class AppleFoundationEngine: AITriageEngine {
             }
         }
         #endif
-        return .unavailable(reason: "Apple Intelligence requires macOS 26 or later")
+        return .unavailable(reason: "Apple Intelligence needs macOS 26 or later")
     }
 
     func analyze(text: String, capturedAt: Date, timeZone: TimeZone) async throws -> AIEngineDraft {

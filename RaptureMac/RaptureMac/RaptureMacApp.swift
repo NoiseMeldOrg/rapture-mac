@@ -24,10 +24,12 @@ struct RaptureMacApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(appState)
-                .environment(updater)
         } label: {
-            MenuBarLabel(start: { await pipeline.start() })
-                .environment(appState)
+            MenuBarLabel(
+                start: { await pipeline.start() },
+                applyMessagesSetting: { await pipeline.applyMessagesSetting() }
+            )
+            .environment(appState)
         }
         .menuBarExtraStyle(.window)
 
@@ -41,8 +43,8 @@ struct RaptureMacApp: App {
         }
         .windowResizability(.contentSize)
 
-        Window("Rapture", id: "destination") {
-            DestinationChoiceView()
+        Window("Set Up Rapture", id: "setup") {
+            SetupView()
                 .environment(appState)
         }
         .windowResizability(.contentSize)
@@ -56,12 +58,12 @@ struct RaptureMacApp: App {
             SettingsView()
                 .environment(appState)
                 .environment(updater)
-                // The Triage tab's AI section drives the shared service (status,
-                // key save, enable flow) — the same instance the pipeline's
-                // composers consult.
+                // The better-titles switch (Extras) and the engine and key rows
+                // (Advanced) drive the shared service, the same instance the
+                // pipeline's composers consult.
                 .environment(pipeline.aiTriage)
-                // The Link Enrichment section's Retry button drives the same
-                // dispatcher the enrichment seam feeds.
+                // The video transcript section's Try Again button (Advanced)
+                // drives the same dispatcher the enrichment seam feeds.
                 .environment(pipeline.transcriptDispatch)
         }
         .windowResizability(.contentSize)
@@ -75,6 +77,7 @@ private struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     let start: @MainActor () async -> Void
+    let applyMessagesSetting: @MainActor () async -> Void
 
     @State private var didStart = false
 
@@ -84,12 +87,14 @@ private struct MenuBarLabel: View {
                 guard !didStart else { return }
                 didStart = true
                 await start()
+                presentSetupIfNeeded()
                 presentPermissionsIfNeeded(appState.permissionState)
-                presentDestinationChoiceIfNeeded()
             }
             .onChange(of: appState.permissionState) { _, newValue in
                 presentPermissionsIfNeeded(newValue)
-                presentDestinationChoiceIfNeeded()
+            }
+            .onChange(of: appState.settings.settings.readMessages) {
+                Task { await applyMessagesSetting() }
             }
     }
 
@@ -109,18 +114,6 @@ private struct MenuBarLabel: View {
         .accessibilityLabel(accessibilityStatus)
     }
 
-    private var status: MenuBarStatus.Line {
-        MenuBarStatus.line(
-            permission: appState.permissionState,
-            automation: appState.automationPermissionState,
-            paused: appState.settings.settings.paused,
-            destinationOffline: appState.destinationOffline,
-            queuedCount: appState.queuedCaptureCount,
-            lastError: appState.lastError,
-            repliesOff: appState.settings.settings.replyMode == .off
-        )
-    }
-
     /// Same priority as the menu's status line, so the icon never says "fine"
     /// while the menu says something is wrong (an error used to show only
     /// inside the menu).
@@ -128,28 +121,36 @@ private struct MenuBarLabel: View {
         // Before the first launch check finishes the state is .unknown; that
         // is not a problem to flag yet.
         if appState.permissionState == .unknown { return nil }
-        switch status.kind {
-        case .capturing: return nil
-        case .paused: return "pause.fill"
-        case .fullDiskAccessNeeded, .automationNeeded, .destinationOffline, .error:
-            return "exclamationmark.triangle.fill"
-        }
+        let line = appState.statusLine
+        return line.kind == .capturing ? nil : line.iconName
     }
 
     private var accessibilityStatus: String {
-        "Rapture: " + status.primary.replacingOccurrences(of: "⚠ ", with: "").replacingOccurrences(of: "✓ ", with: "").replacingOccurrences(of: "⏸ ", with: "")
+        "Rapture: " + appState.statusLine.primary
     }
 
-    /// First-run step two: once Full Disk Access is in place, ask where notes
-    /// should go (fresh installs only; see `DestinationChoiceFlow`).
-    private func presentDestinationChoiceIfNeeded() {
-        guard DestinationChoiceFlow.shouldPresent(appState: appState) else { return }
+    /// A new user, or one who is in the middle of setup (turning on Full Disk
+    /// Access restarts the app). Runs once, after the launch check has settled
+    /// whether Messages can be read.
+    private func presentSetupIfNeeded() {
+        // No window may open in the test host (a fresh one looks like a new user).
+        guard !ProcessInfo.processInfo.isRunningXCTests else { return }
+        guard let step = SetupFlow.stepAtLaunch(
+            progress: appState.state.state.setup, permission: appState.permissionState
+        ) else { return }
+        appState.setupCameBackAfterRestart =
+            step == .folder && appState.state.state.setup?.step == .fullDiskAccess && appState.permissionState == .ok
+        SetupFlow.go(to: step, appState: appState)
         NSApp.activate(ignoringOtherApps: true)
-        openWindow(id: "destination")
+        openWindow(id: "setup")
     }
 
     private func presentPermissionsIfNeeded(_ state: AppState.PermissionState) {
-        guard state == .fullDiskAccessRequired else { return }
+        guard SetupFlow.opensPermissionWindow(
+            permission: state,
+            progress: appState.state.state.setup,
+            hasReadMessagesBefore: appState.state.state.hasReadMessagesBefore
+        ) else { return }
         NSApp.activate(ignoringOtherApps: true)
         openWindow(id: "permissions")
     }

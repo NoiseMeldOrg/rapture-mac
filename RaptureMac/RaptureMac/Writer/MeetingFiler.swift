@@ -173,10 +173,10 @@ final class MeetingFiler {
         }
         let attachmentDir = note.deletingPathExtension()
         guard RelayFiler.isUsableAttachmentDirectory(attachmentDir) else {
-            return WriteResult(outcome: .failure(reason: "Couldn't attach audio to \(note.lastPathComponent)"), failedAttachments: [audioURL.path])
+            return WriteResult(outcome: .failure(reason: "The recording couldn't be added to “\(NoteWords.title(of: note))”."), failedAttachments: [audioURL.path])
         }
         guard await attach(audioURL, into: attachmentDir) else {
-            return WriteResult(outcome: .failure(reason: "Couldn't copy audio file \(audioURL.lastPathComponent)"), failedAttachments: [audioURL.path])
+            return WriteResult(outcome: .failure(reason: "The recording couldn't be copied."), failedAttachments: [audioURL.path])
         }
         do {
             let text = String(decoding: try Data(contentsOf: note), as: UTF8.self)

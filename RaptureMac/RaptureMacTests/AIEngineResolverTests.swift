@@ -34,7 +34,7 @@ final class AIEngineResolverTests: XCTestCase {
         )
         guard case .none(let reason) = resolution else { return XCTFail("expected .none") }
         XCTAssertTrue(reason.contains("This Mac doesn't support Apple Intelligence"))
-        XCTAssertTrue(reason.contains("no Anthropic API key is set"))
+        XCTAssertTrue(reason.contains("no Claude key is saved"))
     }
 
     func testRejectedKeyBlocksAnthropic() {
@@ -43,6 +43,6 @@ final class AIEngineResolverTests: XCTestCase {
             hasAPIKey: true, keyRejected: true
         )
         guard case .none(let reason) = resolution else { return XCTFail("expected .none") }
-        XCTAssertTrue(reason.contains("rejected"))
+        XCTAssertTrue(reason.contains("didn't accept the saved key"))
     }
 }

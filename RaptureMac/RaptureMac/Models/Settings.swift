@@ -71,6 +71,14 @@ struct Settings: Codable, Sendable, Equatable {
     /// no folder, and the app never guesses one. Resolve it only through
     /// `TranscriptDispatch.pipelineFolderStatus(setting:)`.
     var transcriptPipelineFolder: String?
+    /// When on, the app reads Messages and saves the texts you send yourself
+    /// (and the ones from `allowedHandles`). On by default. Off means the app
+    /// never opens the Messages database, needs no Full Disk Access and says
+    /// nothing about it: for people who use only the iPhone app.
+    var readMessages: Bool
+    /// Names for entries of `allowedHandles`, keyed by the stored handle. Only
+    /// for showing in Settings; the filter never reads them.
+    var allowedNames: [String: String]
 
     init(
         outputFolder: URL? = nil,
@@ -93,7 +101,9 @@ struct Settings: Codable, Sendable, Equatable {
         claudeModel: ClaudeModel = .sonnet55,
         autoTranscribeYouTube: Bool = true,
         autoTranscribeSocialVideos: Bool = true,
-        transcriptPipelineFolder: String? = nil
+        transcriptPipelineFolder: String? = nil,
+        readMessages: Bool = true,
+        allowedNames: [String: String] = [:]
     ) {
         self.outputFolder = outputFolder
         self.allowedHandles = allowedHandles
@@ -116,6 +126,8 @@ struct Settings: Codable, Sendable, Equatable {
         self.autoTranscribeYouTube = autoTranscribeYouTube
         self.autoTranscribeSocialVideos = autoTranscribeSocialVideos
         self.transcriptPipelineFolder = transcriptPipelineFolder
+        self.readMessages = readMessages
+        self.allowedNames = allowedNames
     }
 
     enum CodingKeys: String, CodingKey {
@@ -124,6 +136,7 @@ struct Settings: Codable, Sendable, Equatable {
         case linkEnrichmentEnabled, vaultBackupWarningsEnabled, autoTranscribeYouTube, autoTranscribeSocialVideos
         case transcriptPipelineFolder
         case aiEnginePreference, claudeModel
+        case readMessages, allowedNames
     }
 
     init(from decoder: Decoder) throws {
@@ -173,5 +186,10 @@ struct Settings: Codable, Sendable, Equatable {
             .flatMap(AIEnginePreference.init(rawValue:)) ?? .appleFirst
         claudeModel = (try c.decodeIfPresent(String.self, forKey: .claudeModel))
             .flatMap(ClaudeModel.init(rawValue:)) ?? .sonnet55
+        // Absent → on: everyone who used the app before this setting existed
+        // keeps saving the texts they send themselves.
+        readMessages = try c.decodeIfPresent(Bool.self, forKey: .readMessages) ?? true
+        // Display only, so a damaged value is dropped instead of throwing.
+        allowedNames = (try? c.decodeIfPresent([String: String].self, forKey: .allowedNames)) ?? [:]
     }
 }

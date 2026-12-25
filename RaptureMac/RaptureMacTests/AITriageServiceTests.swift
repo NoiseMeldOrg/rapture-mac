@@ -140,7 +140,7 @@ final class AITriageServiceTests: XCTestCase {
         guard case .unavailable(let reason) = appState.aiEngineStatus else {
             return XCTFail("expected unavailable status")
         }
-        XCTAssertTrue(reason.contains("no Anthropic API key"))
+        XCTAssertTrue(reason.contains("no Claude key"))
     }
 
     // MARK: - Timeout
@@ -220,7 +220,7 @@ final class AITriageServiceTests: XCTestCase {
         let rejected = await service.analyze(text: "buy milk", capturedAt: now)
         XCTAssertNil(rejected)
         XCTAssertTrue(service.keyRejected)
-        XCTAssertTrue(appState.aiLastError?.contains("rejected") == true)
+        XCTAssertTrue(appState.aiLastError?.contains("didn't accept your key") == true)
 
         // Latched: the next capture makes no network attempt.
         _ = await service.analyze(text: "buy eggs", capturedAt: now)

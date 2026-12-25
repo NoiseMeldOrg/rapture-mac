@@ -42,15 +42,15 @@ nonisolated struct OutputFolderMigrator {
         var errorDescription: String? {
             switch self {
             case .nestedPaths:
-                return "The new folder can't be inside the old notes folder (or vice versa)."
+                return "One of these folders is inside the other. Pick a folder somewhere else."
             case .destinationNotWritable(let path):
-                return "The folder \"\(path)\" isn't writable."
+                return "Rapture isn't allowed to save in “\((path as NSString).lastPathComponent)”. Pick another folder."
             case .insufficientSpace(let needed, let available):
                 let n = ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)
                 let a = ByteCountFormatter.string(fromByteCount: available, countStyle: .file)
-                return "Not enough space to move your notes (need \(n), \(a) free)."
+                return "There isn't enough space there. Your notes need \(n) and \(a) is free."
             case .verificationFailed(let item):
-                return "Couldn't verify \"\(item)\" copied correctly; your notes were left where they are."
+                return "“\(item)” didn't copy correctly, so your notes stay where they were."
             }
         }
     }

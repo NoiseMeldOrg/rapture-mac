@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
 
+/// The menu: whether it works, the last note, where notes are, and very little
+/// else. When something is wrong, the way out is a button right under the
+/// words that say so.
 struct MenuBarView: View {
     @Environment(AppState.self) private var appState
-    @Environment(UpdaterController.self) private var updater
     @Environment(\.openWindow) private var openWindow
 
     /// Vaults and sync folders found on this Mac; re-read each time the menu opens.
@@ -12,15 +14,7 @@ struct MenuBarView: View {
     @State private var rescueOffer: VaultRootRescue.Offer?
 
     var body: some View {
-        let status = MenuBarStatus.line(
-            permission: appState.permissionState,
-            automation: appState.automationPermissionState,
-            paused: appState.settings.settings.paused,
-            destinationOffline: appState.destinationOffline,
-            queuedCount: appState.queuedCaptureCount,
-            lastError: appState.lastError,
-            repliesOff: appState.settings.settings.replyMode == .off
-        )
+        let status = appState.statusLine
 
         VStack(alignment: .leading, spacing: 10) {
             statusBlock(status: status)
@@ -28,11 +22,12 @@ struct MenuBarView: View {
             destinationNudge
             vaultRootRescueNotice
             Divider()
+            lastNote
             actions(status: status)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .frame(width: 300, alignment: .leading)
+        .frame(width: 320, alignment: .leading)
         .task {
             let folder = appState.settings.settings.outputFolder
             let (found, offer) = await Task.detached(priority: .userInitiated) { () -> ([DetectedDestination], VaultRootRescue.Offer?) in
@@ -59,9 +54,9 @@ struct MenuBarView: View {
         ) {
             notice(
                 symbol: "books.vertical",
-                title: "Your notes are going to the default folder",
-                detail: "Move them into “\(vault.name)” so they sit with the rest of your notes?",
-                action: "Move…",
+                title: "Keep your notes in “\(vault.name)”?",
+                detail: "You use Obsidian on this Mac. Rapture can save your notes there, with the rest.",
+                action: "Move My Notes…",
                 onAction: { Task { await DestinationChangeFlow.change(to: vault.path, appState: appState) } },
                 onDismiss: { appState.state.update { $0.defaultDestinationNudgeDismissed = true } }
             )
@@ -75,9 +70,9 @@ struct MenuBarView: View {
             let container = rescueContainerName(in: offer.root)
             notice(
                 symbol: "tray.2",
-                title: "Rapture's folders are mixed in with your vault",
-                detail: "Gather \(offer.items.prefix(3).joined(separator: ", "))\(offer.items.count > 3 ? "…" : "") into “\(container)”? Your own files stay where they are.",
-                action: "Gather",
+                title: "Tidy up Rapture's folders?",
+                detail: "\(offer.items.prefix(3).joined(separator: ", "))\(offer.items.count > 3 ? " and more" : "") sit loose between your own notes. Put them together in “\(container)”? Your own files stay where they are.",
+                action: "Tidy Up",
                 onAction: {
                     Task {
                         await appState.rescueVaultRoot(offer, containerName: container)
@@ -97,190 +92,186 @@ struct MenuBarView: View {
             : DestinationChangeFlow.nextFreeName(after: name, in: root, listDirectory: DestinationChangeFlow.liveList)
     }
 
-    /// Same shape as the triage-intro notice.
+    /// A quiet offer or piece of news with a way to dismiss it.
     @ViewBuilder
     private func notice(
-        symbol: String, title: String, detail: String, action: String,
-        onAction: @escaping () -> Void, onDismiss: @escaping () -> Void
+        symbol: String, title: String, detail: String, action: String? = nil,
+        onAction: @escaping () -> Void = {}, onDismiss: @escaping () -> Void
     ) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .frame(width: 16)
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.caption)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(action, action: onAction)
-                    .buttonStyle(.link)
-                    .font(.caption)
+                if let action {
+                    Button(action, action: onAction)
+                        .controlSize(.small)
+                }
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button(action: onDismiss) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss: \(title)")
         }
         .padding(.top, 2)
     }
 
+    // MARK: - Is it working?
+
     @ViewBuilder
     private func statusBlock(status: MenuBarStatus.Line) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(status.primary)
-                .font(.headline)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            secondaryLine
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            if case .triaging(let done, let total) = appState.triageStatus {
-                Text("Triaging notes… \(done) of \(total)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if status.kind == .error, let newest = appState.newestError {
-                HStack(spacing: 6) {
-                    Text(errorCaption(newest))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Dismiss") { appState.dismissAllErrors() }
-                        .buttonStyle(.link)
-                        .font(.caption)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: status.iconName)
+                .frame(width: 16)
+                .foregroundStyle(statusTint(status.kind))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(status.primary)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = status.detail {
+                    caption(detail)
                 }
-            }
-
-            if !appState.destinationOffline, appState.queuedCaptureCount > 0 {
-                Text("\(appState.queuedCaptureCount) \(appState.queuedCaptureCount == 1 ? "capture is" : "captures are") queued behind one that can't file yet. They file in order once it does.")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let since = appState.relayWaitingSince,
-               Date().timeIntervalSince(since) >= Self.relayStuckWarning {
-                Text("A note from your iPhone has waited \(Int(Date().timeIntervalSince(since) / 60)) min for iCloud. Open the Rapture app on your iPhone while it's on Wi-Fi.")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if status.kind == .destinationOffline {
-                Text("Captures keep queueing and file automatically when the drive reconnects.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Backup-health warning: an additional caption (capture still works —
-            // it's the destination's backup that's stale), gated on the opt-in
-            // toggle. No new MenuBarStatus.Kind.
-            if let backupWarning = BackupHealthPresentation.menuWarning(
-                appState.backupHealth,
-                enabled: appState.settings.settings.vaultBackupWarningsEnabled
-            ) {
-                Text(backupWarning)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+                if status.kind == .capturing {
+                    ForEach(asides, id: \.self) { caption($0, warning: true) }
+                }
+                if case .triaging(let done, let total) = appState.triageStatus {
+                    caption("Sorting your notes: \(done) of \(total).")
+                }
+                if status.fix != nil || status.kind == .error {
+                    HStack(spacing: 8) {
+                        if let fix = status.fix {
+                            FixButton(fix: fix)
+                        }
+                        if status.kind == .error {
+                            Button("Dismiss") { appState.dismissAllErrors() }
+                        }
+                    }
+                    .controlSize(.small)
+                    .padding(.top, 2)
+                    if status.kind == .error, appState.errors.count > 1 {
+                        caption("\(NoteWords.count(appState.errors.count - 1, "more problem", "more problems")) in Activity.")
+                    }
+                }
             }
         }
     }
 
-    /// One-time "what changed" notice for updaters: captures now file as Markdown.
-    /// Dismissal persists via `triageIntroShown`, so it never reappears.
+    private func statusTint(_ kind: MenuBarStatus.Kind) -> Color {
+        switch kind {
+        case .capturing: return .green
+        case .paused: return .secondary
+        default: return .orange
+        }
+    }
+
+    private func caption(_ text: String, warning: Bool = false) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(warning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Things worth knowing while notes are being saved: they don't change
+    /// the answer to "is it working?", so they sit under it.
+    private var asides: [String] {
+        var result: [String] = []
+        if appState.queuedCaptureCount > 0 {
+            result.append(MenuBarStatus.waitingDetail(queuedCount: appState.queuedCaptureCount))
+        }
+        if let since = appState.relayWaitingSince, Date().timeIntervalSince(since) >= Self.relayStuckWarning {
+            result.append(MenuBarStatus.stuckInICloud(minutes: Int(Date().timeIntervalSince(since) / 60)))
+        }
+        // Off unless the person asked for it in Settings → Advanced.
+        if let backup = BackupHealthPresentation.menuWarning(
+            appState.backupHealth, enabled: appState.settings.settings.vaultBackupWarningsEnabled) {
+            result.append(backup)
+        }
+        return result
+    }
+
+    /// One-time news for people who used the app when it wrote plain .txt
+    /// files. Dismissal persists via `triageIntroShown`.
     @ViewBuilder
     private var triageIntroNotice: some View {
         if !appState.state.state.triageIntroShown {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "sparkles")
-                    .frame(width: 16)
-                    .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("New: captures now file as Markdown notes")
-                        .font(.caption)
-                    Text("Sorted into folders like Notes/, Links/ and Meetings/. If you used your own scripts on the old .txt files, update them, or switch back in Settings → Triage.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button {
-                    appState.state.update { $0.triageIntroShown = true }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+            notice(
+                symbol: "sparkles",
+                title: "New: your notes have titles and folders",
+                detail: "Rapture now sorts them into Notes, Links and Meetings. To go back to plain text files, open Settings > Advanced.",
+                onDismiss: { appState.state.update { $0.triageIntroShown = true } }
+            )
+        }
+    }
+
+    // MARK: - The last note
+
+    @ViewBuilder
+    private var lastNote: some View {
+        if let last = appState.activity.lastNote, let path = last.path {
+            let note = URL(fileURLWithPath: path)
+            let title = NoteWords.title(of: note)
+            HStack(alignment: .center, spacing: 8) {
+                Button { NoteOpener.open(note) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "doc.text")
+                            .frame(width: 16)
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(title)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            Text("Last note, \(NoteWords.ago(last.at)). \(todayWords)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
+                .help("Open this note")
+                .accessibilityLabel("Open the last note: \(title), \(NoteWords.ago(last.at))")
+
+                Button { NoteOpener.showInFinder(note) } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .buttonStyle(.borderless)
+                .help("Show in Finder")
+                .accessibilityLabel("Show the last note in Finder")
             }
-            .padding(.top, 2)
+            Divider()
         }
     }
 
-    private var secondaryLine: Text {
-        let now = Date()
-        let count = appState.state.state.displayedTodayCount(at: now)
-        let countText = "Today: \(count) \(count == 1 ? "note" : "notes")"
-
-        guard let last = appState.state.state.lastCaptureAt else {
-            return Text(countText)
-        }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let relative = formatter.localizedString(for: last, relativeTo: now)
-        return Text("\(countText) · Last \(relative)")
+    private var todayWords: String {
+        let count = appState.state.state.displayedTodayCount(at: Date())
+        return count == 0 ? "" : "\(count) today."
     }
+
+    // MARK: - Items
 
     @ViewBuilder
     private func actions(status: MenuBarStatus.Line) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            switch status.kind {
-            case .fullDiskAccessNeeded, .automationNeeded:
-                Button {
-                    NSApp.activate(ignoringOtherApps: true)
-                    openWindow(id: "permissions")
-                } label: {
-                    rowLabel("Show permissions help…", symbol: "questionmark.circle")
+        VStack(alignment: .leading, spacing: 8) {
+            if let folder = appState.settings.settings.outputFolder {
+                Button { NSWorkspace.shared.open(folder) } label: {
+                    rowLabel("Open Notes Folder", symbol: "folder", detail: FolderWords.name(of: folder))
                 }
                 .buttonStyle(.plain)
-
-            default:
-                Button {
-                    appState.settings.update { $0.paused.toggle() }
-                } label: {
-                    rowLabel(
-                        appState.settings.settings.paused ? "Resume Capture" : "Pause Capture",
-                        symbol: appState.settings.settings.paused ? "play.fill" : "pause.fill"
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(appState.permissionState != .ok)
-            }
-
-            Button(action: openOutputFolder) {
-                rowLabel("Open Notes Folder", symbol: "folder")
-            }
-            .buttonStyle(.plain)
-            .disabled(appState.settings.settings.outputFolder == nil)
-
-            if let last = appState.activity.lastNote, let path = last.path {
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                } label: {
-                    rowLabel("Show Last Note", symbol: "doc.text.magnifyingglass")
-                }
-                .buttonStyle(.plain)
-                .help(last.summary)
+                .help(folder.path(percentEncoded: false))
             }
 
             Button {
@@ -291,6 +282,17 @@ struct MenuBarView: View {
             }
             .buttonStyle(.plain)
 
+            // While "Paused." is the status, Resume is the button under it.
+            if status.kind != .paused, status.kind != .nothingOn {
+                let paused = appState.settings.settings.paused
+                Button {
+                    appState.settings.update { $0.paused.toggle() }
+                } label: {
+                    rowLabel(paused ? "Resume Rapture" : "Pause Rapture", symbol: paused ? "play.fill" : "pause.fill")
+                }
+                .buttonStyle(.plain)
+            }
+
             Button {
                 openSettings()
             } label: {
@@ -298,15 +300,6 @@ struct MenuBarView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
-
-            Button(action: { updater.checkForUpdates() }) {
-                rowLabel("Check for Updates…", symbol: "arrow.down.circle")
-            }
-            .buttonStyle(.plain)
-            .disabled(!updater.canCheckForUpdates)
-
-            Divider()
-                .padding(.vertical, 2)
 
             Button(action: { NSApp.terminate(nil) }) {
                 rowLabel("Quit Rapture", symbol: "power")
@@ -317,13 +310,23 @@ struct MenuBarView: View {
     }
 
     @ViewBuilder
-    private func rowLabel(_ text: String, symbol: String) -> some View {
-        HStack(spacing: 8) {
+    private func rowLabel(_ text: String, symbol: String, detail: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol)
                 .frame(width: 16)
                 .foregroundStyle(.secondary)
-            Text(text)
-            Spacer()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
     }
@@ -331,24 +334,11 @@ struct MenuBarView: View {
     /// An iPhone note waiting this long for iCloud gets a menu warning.
     static let relayStuckWarning: TimeInterval = 10 * 60
 
-    private func errorCaption(_ error: ErrorRecord) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        let when = formatter.localizedString(for: error.at, relativeTo: Date())
-        let others = appState.errors.count - 1
-        return others > 0 ? "\(when) · \(others) more in Activity" : when
-    }
-
     /// Settings always opens on General from the menu, rather than on
     /// whichever tab was last left open.
     private func openSettings() {
         appState.settingsTab = .general
         NSApp.activate(ignoringOtherApps: true)
         openWindow(id: "settings")
-    }
-
-    private func openOutputFolder() {
-        guard let folder = appState.settings.settings.outputFolder else { return }
-        NSWorkspace.shared.open(folder)
     }
 }

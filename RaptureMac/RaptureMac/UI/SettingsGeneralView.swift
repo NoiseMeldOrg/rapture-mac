@@ -1,155 +1,73 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// What everybody needs: where notes are saved, opening at login, updates,
+/// and setup again.
 struct SettingsGeneralView: View {
     @Environment(AppState.self) private var appState
+    @Environment(UpdaterController.self) private var updater
+    @Environment(\.openWindow) private var openWindow
 
-    @State private var launchAtLoginError: String?
     @State private var folderDropTargeted = false
     /// Vaults and sync folders on this Mac, re-read while Settings is open.
     @State private var detected: [DetectedDestination] = []
 
     var body: some View {
         Form {
-            if AppSupportDirectory.isDebugContainer {
-                debugIsolationSection
-            }
-            outputFolderSection
-            launchAtLoginSection
-            replyModeSection
-            smsSection
-            relaySection
+            notesFolderSection
+            Section { LoginToggle() }
+            UpdatesSection(updater: updater)
+            setupSection
         }
         .formStyle(.grouped)
-        .onChange(of: appState.settings.settings.replyMode) { _, newValue in
-            // "Never reply" means a blocked Messages permission no longer matters.
-            if newValue == .off {
-                if appState.automationPermissionState == .required {
-                    appState.automationPermissionState = .unknown
-                }
-                appState.clearError(source: .reply)
-            }
-        }
     }
 
-    // MARK: - Debug isolation marker
-
-    /// Only compiled into DEBUG builds. Makes the isolated container/default explicit so a
-    /// tester is never confused about which app's data is in play during a relocate test.
-    @ViewBuilder
-    private var debugIsolationSection: some View {
-        Section {
-            Label("Debug build — using isolated data containers", systemImage: "ladybug.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
-            Text("Settings/state live in “\(AppSupportDirectory.folderName)”; the default notes folder is sandboxed. The installed app's data is untouched.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    // MARK: - Output folder
+    // MARK: - Where notes are saved
 
     @ViewBuilder
-    private var outputFolderSection: some View {
+    private var notesFolderSection: some View {
         Section {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Output Folder")
-                        .font(.body)
-                    Text(folderDisplay)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(folder?.lastPathComponent ?? "No folder yet")
+                    SettingHelp(folder.map { FolderWords.place(of: $0).capitalizedFirst } ?? "Pick one, or finish setup.")
                 }
                 Spacer()
+                if let folder {
+                    Button("Open") { NSWorkspace.shared.open(folder) }
+                }
                 changeMenu
             }
-            .padding(8)
+            .help(folder?.path(percentEncoded: false) ?? "")
             .background(
                 RoundedRectangle(cornerRadius: 6)
                     .stroke(folderDropTargeted ? Color.accentColor : .clear, lineWidth: 2)
+                    .padding(-6)
             )
             .onDrop(of: [.fileURL], isTargeted: $folderDropTargeted, perform: handleDrop)
 
-            if DestinationNudge.isDefault(appState.settings.settings.outputFolder, defaultFolder: AppSupportDirectory.defaultOutputFolder) {
-                // Permanent and quiet: survives dismissing the menu notice, so
-                // the offer stays findable without nagging.
-                Label {
-                    Text("Notes are going to the default folder. Use Change… to pick your notes vault or a synced folder.")
-                        .font(.caption)
-                } icon: {
-                    Image(systemName: "info.circle")
-                }
-                .foregroundStyle(.secondary)
-            }
             relocationStatusView
-            destinationOfflineStatusView
-            backupHealthStatusView
-
-            Text("Captured notes land here. Pick a new place from Change…, or drop a folder above. Rapture asks before it moves any notes.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Toggle("Seed a starter scaffold in empty folders", isOn: seedScaffoldBinding)
-            Text("When on, an empty folder with no `CLAUDE.md` gets a generic template `CLAUDE.md` with starter rules for an AI assistant reading your notes. Never touches a folder that already has content.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Toggle("Warn me when the notes folder isn't backed up", isOn: appState.settings.binding(for: \.vaultBackupWarningsEnabled))
-            Text("When on, Rapture shows a menu-bar warning if your notes folder is a git repo with uncommitted or unpushed work older than a day. It only reads local git state — it never commits, pushes, or connects to anything. The status above always shows when the folder is a git repo.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if appState.destinationOffline {
+                SettingStatus(
+                    tone: .problem,
+                    text: "Its drive isn't connected. \(MenuBarStatus.offlineDetail(queuedCount: appState.queuedCaptureCount))")
+            }
+            if offersVault, let vault = detected.first(where: { $0.isVault && $0.reachable }) {
+                // Permanent and quiet: survives dismissing the menu's offer.
+                SettingHelp("You use Obsidian. Click Change to save your notes in “\(vault.name)”.")
+            }
         } header: {
-            Text("Notes Folder")
+            Text("Your notes are saved in")
+        } footer: {
+            SettingHelp("Rapture asks before it moves any notes.")
         }
     }
 
-    /// Always shown when the destination is a git repo (independent of the
-    /// warnings toggle): plain-language backup health near the output folder.
-    @ViewBuilder
-    private var backupHealthStatusView: some View {
-        if let line = BackupHealthPresentation.settingsLine(appState.backupHealth) {
-            Label {
-                Text(line.text).font(.caption)
-            } icon: {
-                Image(systemName: line.systemImage)
-            }
-            .foregroundStyle(line.isWarning ? Color.orange : Color.secondary)
-        }
-    }
+    private var folder: URL? { appState.settings.settings.outputFolder }
 
-    /// Persists the toggle and, when switched on, seeds the *current* folder right away
-    /// if it's eligible (empty + no CLAUDE.md). Turning it off only changes the setting.
-    private var seedScaffoldBinding: Binding<Bool> {
-        Binding(
-            get: { appState.settings.settings.seedScaffold },
-            set: { newValue in
-                appState.settings.update { $0.seedScaffold = newValue }
-                if newValue, let folder = appState.settings.settings.outputFolder {
-                    OutputFolderScaffold.seedIfEligible(folder: folder)
-                }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var destinationOfflineStatusView: some View {
-        if appState.destinationOffline {
-            let count = appState.queuedCaptureCount
-            let counted = count > 0 ? " — \(count) \(count == 1 ? "capture" : "captures") queued" : ""
-            Label {
-                Text("Destination offline\(counted). Captures queue and file automatically when the drive reconnects.")
-                    .font(.caption)
-            } icon: {
-                Image(systemName: "externaldrive.badge.exclamationmark")
-            }
-            .foregroundStyle(.orange)
-        }
+    private var offersVault: Bool {
+        DestinationNudge.isDefault(folder, defaultFolder: AppSupportDirectory.defaultOutputFolder)
     }
 
     @ViewBuilder
@@ -158,21 +76,13 @@ struct SettingsGeneralView: View {
         case .inProgress:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Moving notes to the new folder…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingHelp("Moving your notes…")
             }
         case .failed(let message):
-            Text(message)
-                .font(.caption)
-                .foregroundStyle(.red)
+            SettingStatus(tone: .problem, text: message)
         case .idle:
             EmptyView()
         }
-    }
-
-    private var folderDisplay: String {
-        appState.settings.settings.outputFolder?.path(percentEncoded: false) ?? "—"
     }
 
     /// Detected vaults first, then sync folders, then the default, then any
@@ -183,9 +93,9 @@ struct SettingsGeneralView: View {
             let vaults = detected.filter(\.isVault)
             let syncRoots = detected.filter { !$0.isVault }
             if !vaults.isEmpty {
-                Section("Obsidian Vaults") {
+                Section("Obsidian") {
                     ForEach(vaults) { vault in
-                        Button(vault.reachable ? vault.label : "\(vault.label) (drive not connected)") {
+                        Button(vault.reachable ? vault.name : "\(vault.name) (drive not connected)") {
                             choose(vault.path)
                         }
                         .disabled(!vault.reachable)
@@ -200,7 +110,7 @@ struct SettingsGeneralView: View {
                 }
             }
             Section {
-                Button("Default: \(AppSupportDirectory.defaultOutputFolder.lastPathComponent)") {
+                Button("\(AppSupportDirectory.defaultOutputFolder.lastPathComponent), in Documents") {
                     choose(AppSupportDirectory.defaultOutputFolder)
                 }
                 Button("Choose Another Folder…") { pickFolder() }
@@ -250,106 +160,30 @@ struct SettingsGeneralView: View {
         return true
     }
 
-    // MARK: - Launch at login
+    // MARK: - Setup again
 
     @ViewBuilder
-    private var launchAtLoginSection: some View {
+    private var setupSection: some View {
         Section {
-            Toggle("Start Rapture when I log in", isOn: launchAtLoginBinding)
-            if let err = launchAtLoginError {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            } else if LaunchAtLoginController.status == .requiresApproval {
-                Text("macOS needs you to approve this login item in System Settings → General → Login Items.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var launchAtLoginBinding: Binding<Bool> {
-        Binding(
-            get: { LaunchAtLoginController.isEnabled },
-            set: { newValue in
-                do {
-                    try LaunchAtLoginController.setEnabled(newValue)
-                    appState.settings.update { $0.launchAtLogin = newValue }
-                    launchAtLoginError = nil
-                } catch {
-                    launchAtLoginError = "Couldn't \(newValue ? "enable" : "disable") launch at login: \(error.localizedDescription)"
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Need a hand?")
+                    SettingHelp("Go through the first steps again. Your notes and settings stay as they are.")
+                }
+                Spacer()
+                Button("Run Setup Again…") {
+                    SetupFlow.runAgain(appState: appState)
+                    NSApp.activate(ignoringOtherApps: true)
+                    openWindow(id: "setup")
                 }
             }
-        )
-    }
-
-    // MARK: - Reply mode
-
-    @ViewBuilder
-    private var replyModeSection: some View {
-        Section {
-            Picker("Reply Mode", selection: appState.settings.binding(for: \.replyMode)) {
-                Text("Reply to every capture").tag(ReplyMode.all)
-                Text("Reply on failures only").tag(ReplyMode.errorsOnly)
-                Text("Never reply").tag(ReplyMode.off)
-            }
-            .pickerStyle(.inline)
-            Text("Rapture posts a short confirmation in the same Messages thread the note arrived on. Disable replies if you don't want the confirmations.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } header: {
-            Text("Confirmation Replies")
         }
     }
+}
 
-    // MARK: - SMS
-
-    @ViewBuilder
-    private var smsSection: some View {
-        Section {
-            Toggle("Also capture from SMS / RCS senders", isOn: appState.settings.binding(for: \.allowSMS))
-            Text("iMessage senders are verified by Apple. SMS sender IDs aren't — anyone can send a text claiming to be someone else. Off by default.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } header: {
-            Text("SMS")
-        }
-    }
-
-    // MARK: - Relay (Rapture iPhone app)
-
-    @ViewBuilder
-    private var relaySection: some View {
-        Section {
-            Toggle("File notes sent from the Rapture iPhone app", isOn: appState.settings.binding(for: \.relayEnabled))
-            Text(relayStatusDescription)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if let error = appState.relayLastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-        } header: {
-            Text("iPhone App")
-        }
-    }
-
-    private var relayStatusDescription: String {
-        switch appState.relayStatus {
-        case .off:
-            return "Relay capture is off. Notes sent from the iPhone app will wait in iCloud until you turn this back on."
-        case .waitingForFolder:
-            return "No relay folder yet. It appears automatically after the first note is sent from your iPhone."
-        case .watching:
-            return "Watching the iCloud relay folder. New notes are filed into your notes folder and removed from the relay."
-        case .waitingForDownload(let count):
-            let items = "\(count) \(count == 1 ? "item" : "items")"
-            if let since = appState.relayWaitingSince, Date().timeIntervalSince(since) >= 60 {
-                let minutes = Int(Date().timeIntervalSince(since) / 60)
-                return "Waiting \(minutes) min for iCloud to download \(items). If it stays stuck, open the Rapture app on your iPhone while it's on Wi-Fi."
-            }
-            return "Waiting for iCloud to download \(items)."
-        }
+extension String {
+    /// "in Documents" → "In Documents". Leaves the rest alone.
+    nonisolated var capitalizedFirst: String {
+        prefix(1).uppercased() + dropFirst()
     }
 }

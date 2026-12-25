@@ -132,7 +132,7 @@ final class DestinationMonitor {
                     appState.clearError(source: .queue)
                     appState.activity.record(.filed, source: .queue, url.deletingPathExtension().lastPathComponent, path: url)
                     if !result.failedAttachments.isEmpty {
-                        let message = "Some attachments missing for \(url.lastPathComponent)"
+                        let message = "A photo or file is missing from “\(NoteWords.title(of: url))”."
                         appState.recordError(message, source: .attachments)
                         appState.activity.record(.attachmentMissing, source: .queue, message, path: url)
                     }
@@ -159,9 +159,9 @@ final class DestinationMonitor {
                     return
                 case .failure(let reason):
                     // FIFO-strict: never skip ahead of a failing item.
-                    let message = "Couldn't file queued capture: \(reason)"
+                    let message = NoteWords.sentence(reason)
                     if appState.errors.first(where: { $0.source == .queue })?.message != message {
-                        appState.activity.record(.failed, source: .queue, "\(message). Newer captures wait behind it to keep their order.")
+                        appState.activity.record(.failed, source: .queue, "A waiting note couldn't be saved. \(message) Newer notes wait behind it to keep their order.")
                     }
                     appState.recordError(message, source: .queue)
                     lastFlushFailureAt = clock()

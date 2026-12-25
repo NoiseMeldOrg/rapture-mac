@@ -28,18 +28,18 @@ enum HandoffPrompt {
         let alert = NSAlert()
         switch kind {
         case .reminder:
-            alert.messageText = "Rapture is about to ask for Reminders access"
+            alert.messageText = "Let Rapture add reminders?"
             alert.informativeText = """
-                With Reminders handoff on, a capture that clearly says "remind me to…" also becomes an Apple Reminder (the note still files either way).
+                When a note says “remind me to…”, Rapture also makes a reminder. The note is saved either way.
 
-                macOS will ask whether to allow access to your reminders. Click Allow Full Access on the next prompt.
+                Your Mac asks next. Click Allow Full Access.
                 """
         case .event:
-            alert.messageText = "Rapture is about to ask for Calendar access"
+            alert.messageText = "Let Rapture add appointments?"
             alert.informativeText = """
-                With Calendar handoff on, a capture that states an appointment with a date and time also becomes a 1-hour calendar event (the note still files either way).
+                When a note has a day and a time for an appointment, Rapture also puts it in your calendar. The note is saved either way.
 
-                macOS will ask whether to allow access to your calendar. Click Allow Full Access on the next prompt.
+                Your Mac asks next. Click Allow Full Access.
                 """
         }
         alert.alertStyle = .informational
@@ -53,16 +53,14 @@ enum HandoffPrompt {
     static func showDenied(kind: HandoffKind) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Rapture needs \(kind.displayName) access for handoff"
+        alert.messageText = kind == .reminder ? "Rapture isn't allowed to add reminders" : "Rapture isn't allowed to add appointments"
         let pane = kind == .reminder ? "Reminders" : "Calendars"
         alert.informativeText = """
-            macOS blocked \(kind.displayName) access, so the handoff toggle stays off.
-
-            Open System Settings → Privacy & Security → \(pane), find Rapture, and allow Full Access — then flip the toggle again.
+            In System Settings, under Privacy & Security > \(pane), find Rapture and allow Full Access. Then turn this on again.
             """
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Open System Settings")
-        alert.addButton(withTitle: "Dismiss")
+        alert.addButton(withTitle: "Not Now")
 
         let response = alert.runModal()
         if response == .alertFirstButtonReturn {

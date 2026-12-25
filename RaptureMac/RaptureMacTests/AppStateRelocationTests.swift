@@ -114,7 +114,7 @@ final class AppStateRelocationTests: XCTestCase {
                        "the user needs a working destination even while the old drive is unplugged")
         XCTAssertEqual(appState.relocationStatus, .idle)
         XCTAssertNotNil(appState.lastError, "stranded notes deserve an honest notice")
-        XCTAssertTrue(appState.lastError?.contains("disconnected drive") == true, "got: \(appState.lastError ?? "nil")")
+        XCTAssertTrue(appState.lastError?.contains("drive that isn't connected") == true, "got: \(appState.lastError ?? "nil")")
     }
 
     func testCollisionRenameRemapsTriageLedger() async throws {

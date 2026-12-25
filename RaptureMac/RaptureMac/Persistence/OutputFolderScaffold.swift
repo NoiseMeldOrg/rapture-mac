@@ -96,7 +96,7 @@ enum OutputFolderScaffold {
 
     > This is a generic starter template seeded by Rapture for Mac. Replace it
     > with your own rules — destinations, client folders, and tool integrations.
-    > (If you flipped Settings → Triage to raw mode, captures are `.txt` files at
+    > (If you chose plain text files in Settings > Advanced, captures are `.txt` files at
     > this root instead, and older root-`.txt` workflows apply.)
     """
 }

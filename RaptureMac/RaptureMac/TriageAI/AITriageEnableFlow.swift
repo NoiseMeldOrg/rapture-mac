@@ -25,7 +25,7 @@ enum AITriageEnableFlow {
             return Result(
                 enabled: false,
                 status: status,
-                error: "\(reason) Captures keep filing without AI."
+                error: "\(reason) Your notes are still saved."
             )
         case .off:
             // resolutionStatus() never returns .off; refuse defensively.

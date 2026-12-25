@@ -212,7 +212,7 @@ final class RelayProcessorTests: XCTestCase {
         await processor.process(batch: batch) // same tick: inside the backoff window
 
         XCTAssertEqual(fake.fileCalls.count, 1, "a failed name must not retry every scan")
-        XCTAssertEqual(appState.relayLastError, "disk full")
+        XCTAssertTrue(appState.relayLastError?.contains("disk full") == true)
         XCTAssertTrue(fm.fileExists(atPath: txtURL.path), "never delete what wasn't filed")
         XCTAssertTrue(appState.state.state.relayFiledRecords.isEmpty)
     }

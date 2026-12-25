@@ -1,98 +1,89 @@
 import AppKit
 import SwiftUI
 
-/// First-run step two, after Full Disk Access: where should notes go? Lists
-/// the vaults and sync folders found on this Mac, any other folder, and an
-/// explicit "Keep the default". Capture already works meanwhile: notes land in
-/// the default folder and move when a place is picked.
+/// Setup's "Where should your notes go?": the places found on this Mac, best
+/// first and already selected, plus any other folder. Picking changes nothing
+/// until Continue (`DestinationChoiceFlow.settle`).
 struct DestinationChoiceView: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.dismissWindow) private var dismissWindow
 
-    @State private var detected: [DetectedDestination] = []
-    @State private var answered = false
-    @State private var working = false
+    @Binding var choice: FolderOffer?
+    var working = false
+
+    @State private var offers: [FolderOffer] = []
+    @State private var other: FolderOffer?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Where should your notes go?")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text("Pick the folder you already keep notes in, so your captures land with the rest. You can change it later in Settings → General.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 18) {
+            if appState.setupCameBackAfterRestart {
+                SetupGoodNews("It's on. Rapture can read your Messages now.")
             }
+            WindowTitle("Where should your notes go?", "Every note is a file in this folder. You can change it later.")
 
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(detected) { place in
-                    Button {
-                        pick(place.path)
-                    } label: {
-                        HStack {
-                            Image(systemName: place.isVault ? "books.vertical" : "icloud")
-                                .frame(width: 18)
-                            Text(place.reachable ? place.label : "\(place.label) (drive not connected)")
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .disabled(!place.reachable || working)
+            Picker("Where should your notes go?", selection: selection) {
+                ForEach(offers + (other.map { [$0] } ?? [])) { offer in
+                    label(offer)
+                        .tag(Optional(offer.id))
+                        .disabled(!offer.available)
                 }
-                Button {
-                    chooseOther()
-                } label: {
-                    HStack {
-                        Image(systemName: "folder").frame(width: 18)
-                        Text("Choose Another Folder…")
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .disabled(working)
             }
-            .buttonStyle(.bordered)
+            .pickerStyle(.radioGroup)
+            .labelsHidden()
+            .disabled(working)
 
-            Spacer()
-
-            HStack {
-                Text("Default: \(AppSupportDirectory.defaultOutputFolder.path(percentEncoded: false))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Button("Keep the Default") {
-                    DestinationChoiceFlow.keepDefault(appState: appState)
-                    answered = true
-                    dismissWindow(id: "destination")
-                }
-                .keyboardShortcut(.defaultAction)
+            Button("Choose Another Folder…", action: chooseOther)
                 .disabled(working)
+
+            if working {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Moving your notes…").foregroundStyle(.secondary)
+                }
+            } else if case .failed(let message) = appState.relocationStatus {
+                SettingStatus(tone: .problem, text: message)
             }
         }
-        .padding(24)
-        .frame(minWidth: 520, minHeight: 360)
         .task {
-            NSApp.activate(ignoringOtherApps: true)
-            detected = await Task.detached(priority: .userInitiated) { DestinationDetector.detect() }.value
-        }
-        .onDisappear {
-            // Closed without an answer: stop asking at launch, but leave the
-            // question open for the menu nudge.
-            if !answered { DestinationChoiceFlow.dismiss(appState: appState) }
+            let detected = await Task.detached(priority: .userInitiated) { DestinationDetector.detect() }.value
+            offers = FolderOffer.offers(
+                current: appState.settings.settings.outputFolder,
+                standard: AppSupportDirectory.defaultOutputFolder,
+                detected: detected,
+                answered: !appState.state.state.destinationChoicePending
+            )
+            if choice == nil { choice = FolderOffer.suggestion(in: offers) }
         }
     }
 
-    private func pick(_ url: URL) {
-        working = true
-        Task {
-            if await DestinationChoiceFlow.choose(url, appState: appState) {
-                answered = true
-                dismissWindow(id: "destination")
+    private func label(_ offer: FolderOffer) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(offer.title)
+                if offer.id == FolderOffer.suggestion(in: offers)?.id, offer.kind != .current {
+                    Text("Suggested")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(.quaternary, in: Capsule())
+                }
             }
-            working = false
+            Text(offer.detail)
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var selection: Binding<String?> {
+        Binding(
+            get: { choice?.id },
+            set: { id in
+                guard let picked = (offers + (other.map { [$0] } ?? [])).first(where: { $0.id == id }), picked.available else { return }
+                choice = picked
+            }
+        )
     }
 
     private func chooseOther() {
@@ -102,8 +93,15 @@ struct DestinationChoiceView: View {
         panel.canCreateDirectories = true
         panel.prompt = "Use This Folder"
         NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            pick(url)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if let known = offers.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL && $0.available }) {
+            choice = known
+            return
         }
+        let picked = FolderOffer(
+            kind: .picked, title: url.lastPathComponent,
+            detail: "The folder you picked, \(FolderWords.place(of: url)).", url: url, available: true)
+        other = picked
+        choice = picked
     }
 }

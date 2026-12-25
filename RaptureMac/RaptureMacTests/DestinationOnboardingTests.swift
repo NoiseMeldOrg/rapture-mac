@@ -70,7 +70,7 @@ final class DestinationOnboardingTests: XCTestCase {
         let vaults = DestinationDetector.vaults(in: env)
         XCTAssertEqual(vaults.map(\.name), ["Alpha", "Beta"], "deleted vault skipped, unplugged one kept")
         XCTAssertEqual(vaults.map(\.reachable), [true, false])
-        XCTAssertEqual(vaults.first?.label, "Alpha — Obsidian vault")
+        XCTAssertEqual(vaults.first?.label, "Alpha (Obsidian)")
     }
 
     func testMissingConfigMeansNoVaults() {
@@ -247,17 +247,13 @@ final class DestinationOnboardingTests: XCTestCase {
 
     // MARK: - M2: first-run choice
 
-    func testOnlyAFreshInstallOwesTheQuestionAndOnlyAfterFullDiskAccess() {
+    func testOnlyAFreshInstallOwesTheQuestion() {
         let fresh = AppState(supportDirectory: temp.appendingPathComponent("fresh"))
         XCTAssertTrue(fresh.state.state.destinationChoicePending)
-        XCTAssertFalse(DestinationChoiceFlow.shouldPresent(appState: fresh), "Full Disk Access comes first")
-        fresh.permissionState = .ok
-        XCTAssertTrue(DestinationChoiceFlow.shouldPresent(appState: fresh))
 
         // The same install after the Full Disk Access relaunch still owes it.
         let relaunched = AppState(supportDirectory: temp.appendingPathComponent("fresh"))
-        relaunched.permissionState = .ok
-        XCTAssertTrue(DestinationChoiceFlow.shouldPresent(appState: relaunched))
+        XCTAssertTrue(relaunched.state.state.destinationChoicePending)
 
         let existing = try? JSONDecoder().decode(PersistedState.self, from: Data(#"{"chatDbWatermark": 9}"#.utf8))
         XCTAssertEqual(existing?.destinationChoicePending, false, "updaters are never shown the first-run window")
@@ -268,7 +264,7 @@ final class DestinationOnboardingTests: XCTestCase {
         let appState = AppState(supportDirectory: temp.appendingPathComponent("keep"))
         appState.permissionState = .ok
         DestinationChoiceFlow.keepDefault(appState: appState)
-        XCTAssertFalse(DestinationChoiceFlow.shouldPresent(appState: appState))
+        XCTAssertFalse(appState.state.state.destinationChoicePending)
         XCTAssertTrue(appState.state.state.defaultDestinationNudgeDismissed, "no nudge ever")
         let reloaded = AppState(supportDirectory: temp.appendingPathComponent("keep"))
         XCTAssertTrue(reloaded.state.state.defaultDestinationNudgeDismissed)

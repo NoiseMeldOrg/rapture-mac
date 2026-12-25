@@ -20,6 +20,11 @@ enum ErrorSource: String, Codable, Sendable, CaseIterable {
 /// with its real timestamp.
 struct ErrorRecord: Codable, Sendable, Equatable {
     var source: ErrorSource
+    /// Why, in plain words. `ProblemWords` puts the headline and the way out
+    /// around it.
     var message: String
     var at: Date
+    /// The raw system or script error behind a plain `message`, for the
+    /// problem details in Settings → Advanced. Absent in older files.
+    var technical: String? = nil
 }

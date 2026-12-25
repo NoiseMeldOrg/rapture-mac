@@ -125,7 +125,7 @@ final class TriageProcessor {
         if let size = fileSize(of: sourceURL), size > Self.maxTxtBytes {
             if !reportedOversized.contains(name) {
                 reportedOversized.insert(name)
-                recordTriageError("\(name) is too large to triage automatically")
+                recordTriageError("“\(name)” is too big to sort, so it stays where it is.")
             }
             return
         }
@@ -140,7 +140,7 @@ final class TriageProcessor {
                 try Data(contentsOf: sourceURL)
             }.value
         } catch {
-            fail(name: name, reason: "Couldn't read \(name): \(error.localizedDescription)")
+            fail(name: name, reason: "“\(name)” couldn't be opened. \(NoteWords.sentence(error.localizedDescription))")
             return
         }
 
@@ -285,7 +285,7 @@ final class TriageProcessor {
                 _ = await handoff.process(text: bodyText, capturedAt: capturedAt, ai: aiOut)
             }
         } catch {
-            fail(name: name, reason: "Couldn't triage \(name): \(error.localizedDescription)")
+            fail(name: name, reason: "“\(name)” couldn't be sorted. \(NoteWords.sentence(error.localizedDescription))")
         }
     }
 

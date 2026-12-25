@@ -8,6 +8,8 @@ final class AppState {
         case unknown
         case fullDiskAccessRequired
         case ok
+        /// The person turned the Messages part off, so nothing is missing.
+        case notNeeded
     }
 
     /// Transient status of an in-flight output-folder relocation. Not persisted.
@@ -30,6 +32,10 @@ final class AppState {
 
     /// Which Settings tab is showing. Transient; lets the menu open a tab.
     var settingsTab: SettingsTab = .general
+
+    /// True when setup reopened after the restart that Full Disk Access needs,
+    /// so its next step can say that it worked. Transient.
+    var setupCameBackAfterRestart = false
 
     /// Local, human-readable history of what the app did (see `ActivityLog`).
     let activity: ActivityLog
@@ -152,12 +158,26 @@ final class AppState {
             scriptsRoot: Bundle.main.scriptsURL
         )
         self.errors = state.state.errorRecords
+        settleSetup()
+    }
+
+    /// Two installs are not what `StateStore` took them for. One lost its
+    /// state.json but has settings: its user is not new and must not meet
+    /// setup. The other is a new install of a version before setup that never
+    /// got through its two first-run windows: setup now takes their place.
+    private func settleSetup() {
+        if state.isFreshInstall, settings.settings.outputFolder != nil {
+            state.update { $0.setup = nil; $0.destinationChoicePending = false }
+        } else if state.state.setup == nil, state.state.destinationChoicePending {
+            state.update { $0.setup = SetupProgress(step: .fullDiskAccess, status: .open) }
+        }
     }
 
     /// Records (or replaces) the error for `source`. Other sources' errors stay.
-    func recordError(_ message: String, source: ErrorSource = .capture, at date: Date = Date()) {
+    /// `technical` keeps a raw system error for the details in Advanced.
+    func recordError(_ message: String, source: ErrorSource = .capture, at date: Date = Date(), technical: String? = nil) {
         errors.removeAll { $0.source == source }
-        errors.append(ErrorRecord(source: source, message: message, at: date))
+        errors.append(ErrorRecord(source: source, message: message, at: date, technical: technical))
         persistErrors()
     }
 
@@ -204,10 +224,10 @@ final class AppState {
                 state.update { $0.vaultRootRescueDismissed = true }
                 relocationStatus = .idle
                 clearError(source: .folder)
-                activity.record(.info, source: .app, "Gathered Rapture's folders (\(offer.items.joined(separator: ", "))) into \(containerName). Your vault's own files were not touched.", path: container)
+                activity.record(.info, source: .app, "Moved Rapture's folders (\(offer.items.joined(separator: ", "))) into “\(containerName)”. Your own files were not touched.", path: container)
                 return nil
             } catch {
-                let message = "Couldn't gather Rapture's folders: \(error.localizedDescription)"
+                let message = "Rapture's folders weren't moved. \(NoteWords.sentence(error.localizedDescription))"
                 relocationStatus = .failed(message)
                 recordError(message, source: .folder)
                 return message
@@ -239,7 +259,7 @@ final class AppState {
         do {
             try eventKit.deleteItem(kind: kind, identifier: undo.identifier)
         } catch {
-            return "Couldn't remove it: \(error.localizedDescription)"
+            return "It couldn't be removed. \(NoteWords.sentence(error.localizedDescription))"
         }
         let what = undo.kind == .reminder ? "reminder" : "calendar event"
         let title = event.summary.split(separator: ":", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? event.summary
@@ -284,9 +304,9 @@ final class AppState {
         // ensureDirectory would otherwise fabricate a shadow folder on the boot
         // volume (see DestinationGuard).
         guard destinationGuard.check(new) != .volumeAbsent else {
-            let message = "The drive for \"\(new.lastPathComponent)\" isn't connected."
+            let message = "The drive with “\(new.lastPathComponent)” isn't connected. Connect it and try again."
             relocationStatus = .failed(message)
-            recordError("Couldn't move notes: \(message)", source: .folder)
+            recordError("Your notes weren't moved. \(message)", source: .folder)
             return
         }
         // Relocating AWAY FROM an absent volume: nothing can be moved off an
@@ -336,9 +356,9 @@ final class AppState {
                 }
                 if choice == .leaveBehind {
                     forgetFiledNotes()
-                    activity.record(.info, source: .app, "Notes folder changed to \(new.lastPathComponent). \(plan.noteCount) earlier \(plan.noteCount == 1 ? "note stays" : "notes stay") in \(old?.lastPathComponent ?? "the old folder").", path: new)
+                    activity.record(.info, source: .app, "New notes now go to “\(new.lastPathComponent)”. \(NoteWords.count(plan.noteCount, "earlier note stays", "earlier notes stay")) in “\(old?.lastPathComponent ?? "the old folder")”.", path: new)
                 } else if plan.noteCount > 0 {
-                    activity.record(.info, source: .app, "Moved \(plan.noteCount) \(plan.noteCount == 1 ? "note" : "notes") to \(new.lastPathComponent).", path: new)
+                    activity.record(.info, source: .app, "Moved \(NoteWords.count(plan.noteCount, "note", "notes")) to “\(new.lastPathComponent)”.", path: new)
                 }
                 OutputFolderSidecar.write(new)
                 // Opt-in; no-op unless the new folder ended up empty + CLAUDE.md-less.
@@ -347,14 +367,14 @@ final class AppState {
                 }
                 relocationStatus = .idle
                 if oldVolumeAbsent {
-                    recordError("Your previous notes are still on the disconnected drive. Reconnect it and switch the folder back to move them.", source: .folder)
+                    recordError("Your earlier notes are still on the drive that isn't connected. To move them, connect the drive, choose the old folder again, then choose the new one.", source: .folder)
                 } else {
                     clearError(source: .folder)
                 }
             } catch {
-                let message = error.localizedDescription
+                let message = NoteWords.sentence(error.localizedDescription)
                 relocationStatus = .failed(message)
-                recordError("Couldn't move notes: \(message)", source: .folder)
+                recordError("Your notes weren't moved. \(message)", source: .folder)
             }
         }
 

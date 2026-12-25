@@ -54,7 +54,7 @@ final class AITriageEnableFlowTests: XCTestCase {
         let result = AITriageEnableFlow.enable(service: makeService(appleAvailable: false))
         XCTAssertFalse(result.enabled)
         guard case .unavailable(let reason) = result.status else { return XCTFail("expected unavailable") }
-        XCTAssertTrue(reason.contains("no Anthropic API key"))
-        XCTAssertTrue(result.error?.contains("Captures keep filing without AI") == true)
+        XCTAssertTrue(reason.contains("no Claude key"))
+        XCTAssertTrue(result.error?.contains("Your notes are still saved") == true)
     }
 }

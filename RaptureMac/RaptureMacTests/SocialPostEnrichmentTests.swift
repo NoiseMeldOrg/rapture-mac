@@ -194,7 +194,7 @@ final class SocialPostEnrichmentTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), before, "note stays as filed")
         XCTAssertFalse(fm.fileExists(atPath: output.appendingPathComponent("Links/Media").path))
         XCTAssertTrue(spy.calls.isEmpty)
-        XCTAssertEqual(appState.enrichmentLastError, "Couldn't read the last social post link (it may be private or removed). The note filed normally.")
+        XCTAssertEqual(appState.enrichmentLastError, "Rapture couldn't read the last post. It may be private or removed. Your note is saved.")
         XCTAssertNil(appState.lastError, "never the menu-bar error surface")
     }
 

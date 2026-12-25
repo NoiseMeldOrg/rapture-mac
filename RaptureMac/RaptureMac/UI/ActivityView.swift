@@ -15,35 +15,20 @@ struct ActivityView: View {
             if !appState.errors.isEmpty {
                 Section {
                     ForEach(appState.errors.sorted { $0.at > $1.at }, id: \.source) { error in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(error.message)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(Self.relative(error.at))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        ProblemRow(error: error)
                     }
                     Button("Dismiss All") { appState.dismissAllErrors() }
                 } header: {
-                    Text("Needs Attention")
+                    Text("Needs your attention")
                 }
             }
 
             Section {
                 if appState.activity.recent.isEmpty {
-                    Text("Nothing yet. Each capture, reminder, and problem shows up here.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    SettingHelp("Nothing yet. Every note, reminder and problem shows up here.")
                 } else {
                     if let undoError {
-                        Text(undoError)
-                            .font(.caption)
-                            .foregroundStyle(.red)
+                        SettingStatus(tone: .problem, text: undoError)
                     }
                     let undone = appState.activity.undoneIDs
                     ForEach(appState.activity.recent) { event in
@@ -55,14 +40,12 @@ struct ActivityView: View {
                     }
                 }
             } header: {
-                Text("Recent Activity")
+                Text("What Rapture did")
             } footer: {
-                HStack {
-                    Text("Kept only on this Mac. Titles and file locations, never note text.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    SettingHelp("This list stays on this Mac. It keeps titles and places, never the words of a note.")
                     Spacer()
-                    Button("Clear History…") { confirmClear = true }
+                    Button("Clear the List…") { confirmClear = true }
                         .disabled(appState.activity.recent.isEmpty)
                 }
             }
@@ -73,17 +56,39 @@ struct ActivityView: View {
             // LSUIElement quirk: bring the window to front when opened from the menu bar.
             NSApp.activate(ignoringOtherApps: true)
         }
-        .confirmationDialog("Clear the activity history?", isPresented: $confirmClear) {
-            Button("Clear History", role: .destructive) { appState.activity.clear() }
+        .confirmationDialog("Clear this list?", isPresented: $confirmClear) {
+            Button("Clear the List", role: .destructive) { appState.activity.clear() }
         } message: {
-            Text("Your notes are not touched. Only this list is emptied.")
+            Text("Your notes stay where they are.")
         }
     }
+}
 
-    static func relative(_ date: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: Date())
+/// One open problem, told the same way as in the menu.
+private struct ProblemRow: View {
+    let error: ErrorRecord
+
+    var body: some View {
+        let words = ProblemWords(error)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words.title)
+                    .fixedSize(horizontal: false, vertical: true)
+                SettingHelp(words.detail)
+                Text(NoteWords.ago(error.at).capitalizedFirst)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            // "See What Happened…" would only open this window again.
+            if let fix = words.fix, fix != .activity {
+                FixButton(fix: fix)
+            }
+        }
     }
 }
 
@@ -99,10 +104,10 @@ private struct ActivityRow: View {
                 .frame(width: 16)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(event.summary)
+                Text(NoteWords.title(of: event.summary))
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                Text("\(event.source.displayName) · \(event.at.formatted(date: .abbreviated, time: .shortened))")
+                Text("\(event.source.displayName), \(event.at.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -119,9 +124,12 @@ private struct ActivityRow: View {
                 }
             }
             if let path = event.path, FileManager.default.fileExists(atPath: path) {
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                } label: {
+                let url = URL(fileURLWithPath: path)
+                if !url.hasDirectoryPath {
+                    Button("Open") { NoteOpener.open(url) }
+                        .buttonStyle(.borderless)
+                }
+                Button { NoteOpener.showInFinder(url) } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .buttonStyle(.borderless)

@@ -63,6 +63,17 @@ final class ReplierEchoFilterTests: XCTestCase {
         )
     }
 
+    /// The texts up to 1.0.153: a copy sent by an older version can still
+    /// arrive through iCloud days later.
+    func testRepliesOfOlderVersionsAreStillFiltered() {
+        for old in ["✅ Queued — destination offline", "✅ Queued — waiting for an earlier note", "✗ Disk full"] {
+            XCTAssertTrue(MessageFilter.looksLikeAppConfirmation(old), old)
+        }
+        for current in [Replier.spooledOffline, Replier.spooledBehind] {
+            XCTAssertTrue(MessageFilter.looksLikeAppConfirmation(current), current)
+        }
+    }
+
     func testFailureReplyIsFiltered() {
         for reason in ["Folder not writable", "Reply failed: SQLite error 14", "Disk full"] {
             guard let reply = Replier.composeReplyText(

@@ -32,7 +32,7 @@ final class KeychainStore: CredentialStore {
             switch self {
             case .unexpectedStatus(let status):
                 let message = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-                return "Keychain error: \(message)"
+                return "macOS wouldn't open the Keychain. \(message)"
             }
         }
     }

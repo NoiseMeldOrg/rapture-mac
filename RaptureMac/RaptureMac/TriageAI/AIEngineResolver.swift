@@ -27,9 +27,9 @@ enum AIEngineResolver {
         let appleReason = appleUnavailableReason ?? "Apple Intelligence isn't available on this Mac"
         let keyReason: String
         if !hasAPIKey {
-            keyReason = "no Anthropic API key is set"
+            keyReason = "no Claude key is saved"
         } else {
-            keyReason = "the saved Anthropic API key was rejected — check it below"
+            keyReason = "Claude didn't accept the saved key"
         }
         return .none(reason: "\(appleReason), and \(keyReason).")
     }

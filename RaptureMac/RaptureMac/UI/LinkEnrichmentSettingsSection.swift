@@ -1,16 +1,31 @@
 import AppKit
 import SwiftUI
 
-/// The link-enrichment section of the Triage tab: one toggle, an honest
-/// network line, and the quiet-failure status. Independent of AI triage — a
-/// plain settings bind (no enable flow: no TCC, no key, nothing to verify).
-/// The two nested auto-transcribe toggles (YouTube; Facebook and X videos)
-/// drive the transcript dispatcher (see `TranscriptDispatch/`); they only mean
-/// anything while enrichment is on. Under them sit the pipeline folder both
-/// share, a chooser, and one status line. The folder is the user's choice, so
-/// "not set" and "not found" are said here plainly instead of the feature
-/// going quiet.
+/// Settings → Extras → links: one switch, one line that says what is fetched,
+/// and the last quiet failure. Independent of the AI switch: a plain settings
+/// bind (no enable flow: no permission, no key, nothing to verify).
 struct LinkEnrichmentSettingsSection: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Section("Links") {
+            SettingToggle(
+                "Save the text of the links I send",
+                help: "The words of a YouTube video, an article or a public post. Rapture visits the link to get them.",
+                isOn: appState.settings.binding(for: \.linkEnrichmentEnabled))
+            if appState.settings.settings.linkEnrichmentEnabled,
+               let error = appState.enrichmentLastError {
+                SettingStatus(tone: .problem, text: error)
+            }
+        }
+    }
+}
+
+/// Settings → Advanced → video transcripts: hands a video link to the user's
+/// own Claude Code, in a folder they choose (see `TranscriptDispatch/`). Means
+/// something only while links are on. "Not set" and "not found" are said here
+/// plainly instead of the feature going quiet.
+struct VideoTranscriptSettingsSection: View {
     @Environment(AppState.self) private var appState
     @Environment(TranscriptDispatchService.self) private var transcriptDispatch
 
@@ -18,44 +33,32 @@ struct LinkEnrichmentSettingsSection: View {
     /// made for (so a stale result is never shown against a new path).
     @State private var checkedPipelineFolder: (setting: String?, status: TranscriptDispatch.PipelineFolderStatus)?
 
+    private var linksOn: Bool { appState.settings.settings.linkEnrichmentEnabled }
+
     var body: some View {
         Section {
-            Toggle("Fetch transcripts and articles", isOn: appState.settings.binding(for: \.linkEnrichmentEnabled))
-            Text(caption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if appState.settings.settings.linkEnrichmentEnabled,
-               let error = appState.enrichmentLastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-            if appState.settings.settings.linkEnrichmentEnabled {
-                Toggle("Auto-transcribe YouTube captures", isOn: appState.settings.binding(for: \.autoTranscribeYouTube))
-                Text(transcribeCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle("Auto-transcribe Facebook and X videos", isOn: appState.settings.binding(for: \.autoTranscribeSocialVideos))
-                Text(socialTranscribeCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if autoTranscribeAnything {
-                    pipelineFolderRow
-                    pipelineFolderStatusLine
-                    if let error = appState.transcriptDispatchLastError {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                    if failedDispatchCount > 0 {
-                        Button("Retry failed (\(failedDispatchCount))") {
-                            transcriptDispatch.retryFailed()
-                        }
+            Toggle("Transcribe YouTube videos", isOn: appState.settings.binding(for: \.autoTranscribeYouTube))
+                .disabled(!linksOn)
+            Toggle("Transcribe Facebook and X videos", isOn: appState.settings.binding(for: \.autoTranscribeSocialVideos))
+                .disabled(!linksOn)
+            if !linksOn {
+                SettingHelp("Turn on links in Extras first.")
+            } else if autoTranscribeAnything {
+                pipelineFolderRow
+                pipelineFolderStatusLine
+                if let error = appState.transcriptDispatchLastError {
+                    SettingStatus(tone: .problem, text: error)
+                }
+                if failedDispatchCount > 0 {
+                    Button("Try \(NoteWords.count(failedDispatchCount, "Failed Video", "Failed Videos")) Again") {
+                        transcriptDispatch.retryFailed()
                     }
                 }
             }
         } header: {
-            Text("Link Enrichment")
+            Text("Video transcripts with Claude Code")
+        } footer: {
+            SettingHelp("For people with their own transcript setup. Rapture starts Claude Code in the folder you choose, one video at a time, under your own Claude account.")
         }
     }
 
@@ -75,7 +78,7 @@ struct LinkEnrichmentSettingsSection: View {
 
     private var pipelineFolderDisplay: String {
         guard let url = TranscriptDispatch.pipelineFolderURL(fromSetting: pipelineFolderSetting) else {
-            return "No folder chosen"
+            return "None yet"
         }
         return (url.path as NSString).abbreviatingWithTildeInPath
     }
@@ -84,9 +87,9 @@ struct LinkEnrichmentSettingsSection: View {
     private var pipelineFolderRow: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Pipeline Folder")
+                Text("Transcript folder")
                 Text(pipelineFolderDisplay)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .lineLimit(2)
@@ -116,30 +119,12 @@ struct LinkEnrichmentSettingsSection: View {
     private var pipelineFolderStatusLine: some View {
         switch pipelineFolderStatus {
         case .notSet:
-            Label {
-                Text("Not set. Nothing is transcribed until you choose the folder your transcript pipeline runs in.")
-                    .font(.caption)
-            } icon: {
-                Image(systemName: "folder.badge.questionmark")
-            }
-            .foregroundStyle(.orange)
+            SettingStatus(tone: .waiting, text: "Nothing is transcribed until you choose a folder.")
         case .missing:
             // The path is on the row above; it is not repeated here.
-            Label {
-                Text("Folder not found. Nothing is transcribed until it is back or you choose another folder.")
-                    .font(.caption)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-            }
-            .foregroundStyle(.red)
+            SettingStatus(tone: .problem, text: "That folder isn't there any more. Nothing is transcribed until it is back or you choose another.")
         case .ready:
-            Label {
-                Text("Ready. Each session runs in this folder.")
-                    .font(.caption)
-            } icon: {
-                Image(systemName: "checkmark.circle.fill")
-            }
-            .foregroundStyle(.secondary)
+            SettingStatus(tone: .good, text: "Ready.")
         case nil:
             EmptyView()
         }
@@ -154,7 +139,7 @@ struct LinkEnrichmentSettingsSection: View {
         panel.canCreateDirectories = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Use This Folder"
-        panel.message = "Choose the folder your transcript pipeline runs in."
+        panel.message = "Choose the folder Claude Code should run in."
         if case .ready(let current) = TranscriptDispatch.pipelineFolderStatus(setting: pipelineFolderSetting) {
             panel.directoryURL = current
         }
@@ -172,26 +157,5 @@ struct LinkEnrichmentSettingsSection: View {
 
     private var failedDispatchCount: Int {
         appState.state.state.transcriptDispatchRecords.filter { $0.status == .failed }.count
-    }
-
-    private var caption: String {
-        if appState.settings.settings.linkEnrichmentEnabled {
-            return "When a captured link files, the app fetches the YouTube transcript or the article's readable text into Links/Media/ and renames the note to the real title. Only the link's URL is sent — never your note text. Best-effort: if a fetch fails, the note simply stays as filed."
-        }
-        return "Off: link captures file with a plain URL title and nothing is fetched. Turning this on downloads YouTube transcripts and article text next to your link notes."
-    }
-
-    private var transcribeCaption: String {
-        if appState.settings.settings.autoTranscribeYouTube {
-            return "When a YouTube capture finishes enriching, the app launches your own locally installed Claude Code agent (one session at a time) in the pipeline folder below to run your transcript pipeline, save the polished transcript into Links/Media/, and link it in the note. Does nothing until you choose that folder; the app itself opens no connection."
-        }
-        return "Off: enriched YouTube captures are not handed to your local transcript pipeline."
-    }
-
-    private var socialTranscribeCaption: String {
-        if appState.settings.settings.autoTranscribeSocialVideos {
-            return "When a Facebook or X post that holds a video finishes enriching, the app launches your own locally installed Claude Code agent (one session at a time, shared with the YouTube setting) in the pipeline folder to run your social post transcript pipeline, save the transcript into Links/Media/, and link it in the note. Each video is one session under your own Claude Code account, so it uses your own usage. Instagram and Threads videos are never sent. Does nothing until you choose the pipeline folder; the app itself opens no connection."
-        }
-        return "Off: enriched Facebook and X video posts are not handed to your local transcript pipeline."
     }
 }

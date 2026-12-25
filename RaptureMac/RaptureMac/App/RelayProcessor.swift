@@ -94,7 +94,7 @@ final class RelayProcessor {
         // already be in flight when the toggle flips.
         guard settings.relayEnabled else { return }
         guard let folder = settings.outputFolder else {
-            recordRelayError("No output folder configured")
+            recordRelayError("There's no notes folder yet. Choose one in Settings > General.")
             return
         }
 
@@ -140,7 +140,7 @@ final class RelayProcessor {
         if let size = fileSize(of: candidate.txtURL), size > Self.maxTxtBytes {
             if !reportedOversized.contains(name) {
                 reportedOversized.insert(name)
-                recordRelayError("Relay note \(name) is too large to file automatically")
+                recordRelayError("“\(Self.displayName(name))” is too long to save by itself. Open it in Rapture on your iPhone.")
             }
             return
         }
@@ -197,7 +197,7 @@ final class RelayProcessor {
             appState.state.recordSuccess(at: clock())
             markSucceeded(name)
             if !result.failedAttachments.isEmpty {
-                recordRelayError("Audio for \(name) could not be copied yet, it will be retried")
+                recordRelayError("“\(Self.displayName(name))” is saved, but its recording isn't here yet. Rapture keeps trying.")
             } else {
                 clearRelayError()
             }
@@ -319,7 +319,7 @@ final class RelayProcessor {
         if let size = fileSize(of: candidate.txtURL), size > Self.maxTxtBytes {
             if !reportedOversized.contains(name) {
                 reportedOversized.insert(name)
-                recordRelayError("Relay note \(name) is too large to file automatically")
+                recordRelayError("“\(Self.displayName(name))” is too long to save by itself. Open it in Rapture on your iPhone.")
             }
             return
         }
@@ -329,7 +329,7 @@ final class RelayProcessor {
         do {
             data = try Data(contentsOf: candidate.txtURL)
         } catch {
-            fail(name, "Couldn't read \(name): \(error.localizedDescription)")
+            fail(name, error.localizedDescription)
             return
         }
         let text = String(decoding: data, as: UTF8.self)
@@ -405,13 +405,13 @@ final class RelayProcessor {
                 existingNote == nil ? .meetingFiled : .meetingUpdated, source: .iPhoneApp,
                 existingNote == nil
                     ? "\(url.deletingPathExtension().lastPathComponent) (meeting \(header.part.rawValue))"
-                    : "\(url.deletingPathExtension().lastPathComponent) (meeting summary replaced the earlier text)",
+                    : "\(url.deletingPathExtension().lastPathComponent) (the meeting summary replaced the earlier text)",
                 path: url
             )
             if keepEdits {
                 appState.activity.record(
                     .warning, source: .iPhoneApp,
-                    "You had edited \(url.deletingPathExtension().lastPathComponent). Your version is kept next to it as \"Your edits before the summary\".",
+                    "You had edited “\(NoteWords.title(of: url))”. Your version is kept next to it as “Your edits before the summary”.",
                     path: url)
             }
             let audioCopied = candidate.audioURL != nil && result.failedAttachments.isEmpty
@@ -442,7 +442,7 @@ final class RelayProcessor {
             }
             markSucceeded(name)
             if !result.failedAttachments.isEmpty {
-                recordRelayError("Audio for \(name) could not be copied yet, it will be retried")
+                recordRelayError("“\(Self.displayName(name))” is saved, but its recording isn't here yet. Rapture keeps trying.")
             } else {
                 clearRelayError()
             }
@@ -495,9 +495,9 @@ final class RelayProcessor {
         let attempts = (failureCounts[name] ?? 0) + 1
         failureCounts[name] = attempts
         if attempts == 1 {
-            appState.activity.record(.failed, source: .iPhoneApp, "\(Self.displayName(name)): \(reason). Retrying every minute.")
+            appState.activity.record(.failed, source: .iPhoneApp, Self.failureWords(name, reason))
         }
-        recordRelayError(attempts == 1 ? reason : "\(reason) (tried \(attempts) times)")
+        recordRelayError(Self.failureWords(name, reason))
     }
 
     private func markSucceeded(_ name: String) {
@@ -509,6 +509,10 @@ final class RelayProcessor {
     nonisolated static func displayName(_ relayFilename: String) -> String {
         let base = (relayFilename as NSString).deletingPathExtension
         return TitleDeriver.relayTitle(fromBaseName: base) ?? base
+    }
+
+    nonisolated static func failureWords(_ relayFilename: String, _ reason: String) -> String {
+        "“\(displayName(relayFilename))” couldn't be saved. \(NoteWords.sentence(reason)) Rapture tries again every minute."
     }
 
     private func recordRelayError(_ message: String) {

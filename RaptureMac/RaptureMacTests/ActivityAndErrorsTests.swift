@@ -133,15 +133,15 @@ final class ActivityAndErrorsTests: XCTestCase {
             XCTAssertTrue(MessageFilter.looksLikeAppConfirmation(reply), reply)
         }
         XCTAssertEqual(Replier.composeSpooledReplyText(replyMode: .all, destinationOffline: false),
-                       "✅ Queued — waiting for an earlier note", "no false 'offline' claim while the drive is present")
+                       Replier.spooledBehind, "no false claim about the drive while it is there")
     }
 
     // MARK: - Status line
 
     func testBlockedRepliesDoNotWarnWhenRepliesAreOff() {
-        let on = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, lastError: nil)
+        let on = MenuBarStatus.line(permission: .ok, automation: .required, paused: false)
         XCTAssertEqual(on.kind, .automationNeeded)
-        let off = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, lastError: nil, repliesOff: true)
+        let off = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, repliesOff: true)
         XCTAssertEqual(off.kind, .capturing)
     }
 

@@ -6,7 +6,7 @@ import Foundation
 enum AnthropicWire {
     nonisolated static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     nonisolated static let apiVersion = "2023-06-01"
-    /// The model when a caller doesn't name one (Settings → Triage picks it).
+    /// The model when a caller doesn't name one (Settings → Advanced picks it).
     nonisolated static let defaultModel = ClaudeModel.sonnet55
     /// Server-side refusal fallback, `"default"` form (Sonnet 5.5, Claude API).
     nonisolated static let fallbackBeta = "server-side-fallback-2026-07-01"

@@ -182,7 +182,7 @@ final class RelayFiler: RelayFiling {
                 return WriteResult(outcome: .success(destination), failedAttachments: [])
             }
             FileSafety.removeIfEmpty(directory)
-            return WriteResult(outcome: .failure(reason: "Couldn't copy audio file \(url.lastPathComponent)"), failedAttachments: [url.path])
+            return WriteResult(outcome: .failure(reason: "The recording couldn't be copied."), failedAttachments: [url.path])
         } catch {
             let reason = error.localizedDescription
             Self.log.error("Orphan audio filing failed for \(url.lastPathComponent, privacy: .public): \(reason, privacy: .public)")

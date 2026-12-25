@@ -22,7 +22,7 @@ final class SystemEventKitClient: EventKitClient {
             case .unavailableUnderTests:
                 return "EventKit is unavailable in the test host"
             case .noTargetCalendar(let kind):
-                return "No \(kind.displayName) list is available to receive the item"
+                return kind == .reminder ? "There's no list in Reminders to add it to." : "There's no calendar to add it to."
             }
         }
     }

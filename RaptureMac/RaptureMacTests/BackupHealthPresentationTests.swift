@@ -21,7 +21,7 @@ final class BackupHealthPresentationTests: XCTestCase {
     func testMenuWarningShownWhenToggleOnAndAtRisk() {
         let warning = BackupHealthPresentation.menuWarning(atRisk(), enabled: true, now: now)
         XCTAssertNotNil(warning)
-        XCTAssertTrue(warning!.contains("not backed up"))
+        XCTAssertTrue(warning!.contains("have not been backed up"))
         XCTAssertTrue(warning!.contains("2 days"))
     }
 
@@ -48,7 +48,7 @@ final class BackupHealthPresentationTests: XCTestCase {
     func testSettingsLineForNotARepoIsNeutral() {
         let line = BackupHealthPresentation.settingsLine(.notARepo, now: now)
         XCTAssertEqual(line?.isWarning, false)
-        XCTAssertTrue(line?.text.contains("isn't a git repository") ?? false)
+        XCTAssertTrue(line?.text.contains("isn't kept in Git") ?? false)
     }
 
     func testSettingsLineForCannotCheckIsNeutral() {

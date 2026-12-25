@@ -1,67 +1,67 @@
 import SwiftUI
 
+/// Settings → Phone → "Also save texts from other people": the allowlist. A
+/// person is picked from Contacts (with macOS's own picker, so Rapture never
+/// gets to see the address book) or typed.
 struct SettingsAllowlistView: View {
     @Environment(AppState.self) private var appState
 
-    @State private var draftEntry: String = ""
+    @State private var draftEntry = ""
+    @State private var picksContact = false
+
+    private var handles: [String] { appState.settings.settings.allowedHandles }
 
     var body: some View {
-        Form {
-            Section {
-                HStack {
-                    TextField("Phone number or Apple ID email", text: $draftEntry)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(addDraft)
-                    Button("Add", action: addDraft)
-                        .disabled(AllowlistInput.normalize(draftEntry) == nil)
-                }
-                if let cleaned = AllowlistInput.normalize(draftEntry), !AllowlistMatch.looksLikeHandle(cleaned) {
-                    Label("This doesn't look like a phone number or an email address, so messages may never match it.", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            } header: {
-                Text("Allowed Senders")
-            } footer: {
-                Text("Messages to yourself are always captured. Add other people's phone numbers (any format, e.g. (555) 555-0123) or Apple ID emails here to capture from them too.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        Section {
+            if handles.isEmpty {
+                SettingHelp("Nobody yet. Only the texts you send yourself are saved.")
             }
-
-            Section("Current List") {
-                if appState.settings.settings.allowedHandles.isEmpty {
-                    Text("No senders allowlisted yet.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(appState.settings.settings.allowedHandles, id: \.self) { handle in
-                        HStack {
-                            Text(handle)
-                                .textSelection(.enabled)
-                            Spacer()
-                            Button {
-                                remove(handle: handle)
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .foregroundStyle(.red)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Remove")
-                        }
-                    }
-                }
+            ForEach(handles, id: \.self) { handle in
+                personRow(handle)
             }
+            HStack {
+                TextField("Phone number or email", text: $draftEntry, prompt: Text("Phone number or email"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(addDraft)
+                Button("Add", action: addDraft)
+                    .disabled(AllowlistInput.normalize(draftEntry) == nil)
+                Button("Choose from Contacts…") { picksContact = true }
+                    .background(ContactPickerAnchor(isPresented: $picksContact) { picked in
+                        appState.settings.update { AllowlistInput.add(picked.handle, name: picked.name, to: &$0) }
+                    })
+            }
+            if let cleaned = AllowlistInput.normalize(draftEntry), !AllowlistMatch.looksLikeHandle(cleaned) {
+                SettingStatus(tone: .problem, text: "That isn't a phone number or an email address, so it may never match a text.")
+            }
+        } header: {
+            Text("Also save texts from other people")
+        } footer: {
+            SettingHelp("Everything they text you becomes a note, so add only people you trust.")
         }
-        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private func personRow(_ handle: String) -> some View {
+        let name = appState.settings.settings.allowedNames[handle]
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name ?? handle)
+                    .textSelection(.enabled)
+                if name != nil {
+                    SettingHelp(handle)
+                }
+            }
+            Spacer()
+            Button("Remove") {
+                appState.settings.update { AllowlistInput.remove(handle, from: &$0) }
+            }
+            .accessibilityLabel("Remove \(name ?? handle)")
+        }
     }
 
     private func addDraft() {
-        let updated = AllowlistInput.appending(draftEntry, to: appState.settings.settings.allowedHandles)
-        appState.settings.update { $0.allowedHandles = updated }
+        appState.settings.update { AllowlistInput.add(draftEntry, name: nil, to: &$0) }
         draftEntry = ""
-    }
-
-    private func remove(handle: String) {
-        appState.settings.update { $0.allowedHandles.removeAll { $0 == handle } }
     }
 }

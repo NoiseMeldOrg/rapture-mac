@@ -88,7 +88,11 @@ enum MessageFilter {
         if trimmed == "✅ Saved" { return true }
         if trimmed.hasPrefix("✅ Saved · ") { return true }
 
-        // ✅ Queued — destination offline   (Replier.composeSpooledReplyText)
+        // The replies for a note that waits   (Replier.composeSpooledReplyText)
+        if trimmed == Replier.spooledOffline || trimmed == Replier.spooledBehind { return true }
+        // The same two as they were up to 1.0.153. Kept: an old copy can still
+        // sync in.
+        // ✅ Queued — destination offline
         if trimmed == "✅ Queued — destination offline" { return true }
         // ✅ Queued — waiting for an earlier note (spool non-empty, drive online)
         if trimmed == "✅ Queued — waiting for an earlier note" { return true }

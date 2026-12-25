@@ -411,9 +411,14 @@
 				INFOPLIST_KEY_CFBundleName = "Rapture";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Rapture creates a calendar event when a capture states an appointment with a date and time \U2014 only while Calendar handoff is enabled in Settings.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "When a note says a day and a time, Rapture puts the appointment in your calendar. You can turn this off in Rapture\U2019s settings.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Rapture saves your notes in the folder you picked on your Desktop.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Rapture saves your notes in a folder in Documents.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Rapture saves your notes in the folder you picked in Downloads.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright \U00a9 NoiseMeld. Apache-2.0 licensed.";
-				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Rapture creates a reminder when a capture says \U201cremind me to\U2026\U201d \U2014 only while Reminders handoff is enabled in Settings.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Rapture looks for your notes folder on this network drive.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "When a note says \U201cremind me to\U2026\U201d, Rapture makes the reminder. You can turn this off in Rapture\U2019s settings.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Rapture looks for your notes folder on this drive.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -449,9 +454,14 @@
 				INFOPLIST_KEY_CFBundleName = "Rapture";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Rapture creates a calendar event when a capture states an appointment with a date and time \U2014 only while Calendar handoff is enabled in Settings.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "When a note says a day and a time, Rapture puts the appointment in your calendar. You can turn this off in Rapture\U2019s settings.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Rapture saves your notes in the folder you picked on your Desktop.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Rapture saves your notes in a folder in Documents.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Rapture saves your notes in the folder you picked in Downloads.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright \U00a9 NoiseMeld. Apache-2.0 licensed.";
-				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Rapture creates a reminder when a capture says \U201cremind me to\U2026\U201d \U2014 only while Reminders handoff is enabled in Settings.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Rapture looks for your notes folder on this network drive.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "When a note says \U201cremind me to\U2026\U201d, Rapture makes the reminder. You can turn this off in Rapture\U2019s settings.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Rapture looks for your notes folder on this drive.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

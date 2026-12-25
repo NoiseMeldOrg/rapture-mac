@@ -31,6 +31,8 @@ enum BackupHealthPresentation {
         var text: String
         var isWarning: Bool
         var systemImage: String
+        /// The folder is in Git and current, or close to it.
+        var isHealthy: Bool { systemImage == "checkmark.circle" }
     }
 
     static func settingsLine(_ health: BackupHealth, now: Date = Date()) -> SettingsLine? {
@@ -39,25 +41,25 @@ enum BackupHealthPresentation {
             return nil
         case .notARepo:
             return SettingsLine(
-                text: "Destination isn't a git repository — nothing to back up.",
+                text: "Your notes folder isn't kept in Git, so there is nothing to watch.",
                 isWarning: false,
                 systemImage: "info.circle"
             )
         case .cannotCheck:
             return SettingsLine(
-                text: "Backup status unavailable — the drive isn't connected.",
+                text: "The notes drive isn't connected, so the backup can't be checked.",
                 isWarning: false,
                 systemImage: "externaldrive.badge.questionmark"
             )
         case .backedUp(let lastCommit, let pending):
-            let commitPhrase = lastCommit.map { "Backed up · last commit \(agoPhrase($0, now: now))" } ?? "Backed up."
+            let commitPhrase = lastCommit.map { "Backed up. Last Git commit \(agoPhrase($0, now: now))." } ?? "Backed up."
             let text = pending > 0
-                ? "\(commitPhrase) · \(pending) change\(pending == 1 ? "" : "s") not yet backed up"
+                ? "\(commitPhrase) \(pending) change\(pending == 1 ? "" : "s") not yet backed up."
                 : commitPhrase
             return SettingsLine(text: text, isWarning: false, systemImage: "checkmark.circle")
         case .atRisk(let since, let uncommitted, let unpushed):
             return SettingsLine(
-                text: "Not backed up in \(durationPhrase(since: since, now: now)) — \(riskDetail(uncommitted: uncommitted, unpushed: unpushed)).",
+                text: "Not backed up for \(durationPhrase(since: since, now: now)): \(riskDetail(uncommitted: uncommitted, unpushed: unpushed)).",
                 isWarning: true,
                 systemImage: "externaldrive.badge.exclamationmark"
             )
@@ -68,7 +70,7 @@ enum BackupHealthPresentation {
     /// user opted into warnings — this is the one place the toggle gates output.
     static func menuWarning(_ health: BackupHealth, enabled: Bool, now: Date = Date()) -> String? {
         guard enabled, case .atRisk(let since, _, _) = health else { return nil }
-        return "⚠︎ Notes folder not backed up in \(durationPhrase(since: since, now: now))"
+        return "Your notes have not been backed up for \(durationPhrase(since: since, now: now)). Open the app that backs them up."
     }
 
     // MARK: - Pure phrasing helpers (deterministic; locale-independent)

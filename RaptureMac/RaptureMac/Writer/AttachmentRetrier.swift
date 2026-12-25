@@ -128,13 +128,13 @@ final class AttachmentRetrier {
         appState.state.update { state in
             state.pendingAttachmentRetries.removeAll { $0.notePath == noteURL.path }
         }
-        let name = noteURL.deletingPathExtension().lastPathComponent
+        let name = NoteWords.title(of: noteURL)
         if remaining.isEmpty {
             appState.clearError(source: .attachments)
-            appState.activity.record(.attachmentRecovered, source: .iMessage, "Missing \(total == 1 ? "attachment" : "attachments") added to \(name)", path: noteURL)
+            appState.activity.record(.attachmentRecovered, source: .iMessage, "The missing \(total == 1 ? "photo or file was" : "photos or files were") added to “\(name)”.", path: noteURL)
         } else {
             let files = remaining.map { URL(fileURLWithPath: $0.sourcePath).lastPathComponent }.joined(separator: ", ")
-            let message = "\(remaining.count) \(remaining.count == 1 ? "attachment" : "attachments") never downloaded for \(name): \(files)"
+            let message = "\(NoteWords.count(remaining.count, "photo or file", "photos or files")) for “\(name)” never reached this Mac: \(files). Send it again if you need it."
             appState.recordError(message, source: .attachments)
             appState.activity.record(.attachmentMissing, source: .iMessage, message, path: noteURL)
         }

@@ -186,7 +186,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
             } else {
                 ledger.update(fingerprint: entry.fingerprint) {
                     $0.status = .failed
-                    $0.lastError = "Interrupted by an app restart — retry from Settings."
+                    $0.lastError = "Rapture was restarted in the middle. Try it again from Settings > Advanced."
                 }
             }
         }
@@ -205,12 +205,12 @@ final class TranscriptDispatchService: TranscriptDispatching {
             return
         }
         if !launcher.isRunning() {
-            fail(entry, message: launcher.lastFailureDetail() ?? "The session ended without writing a transcript link.")
+            fail(entry, message: launcher.lastFailureDetail() ?? "Claude Code finished without adding a transcript.")
             return
         }
         if let dispatchedAt = entry.dispatchedAt, clock().timeIntervalSince(dispatchedAt) > Self.sessionTimeout {
             launcher.terminate()
-            fail(entry, message: "Timed out after \(Int(Self.sessionTimeout / 60)) minutes.")
+            fail(entry, message: "It took longer than \(Int(Self.sessionTimeout / 60)) minutes.")
         }
         // Otherwise: still working. Wait for the next tick.
     }
@@ -219,7 +219,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
         guard let folder = appState.settings.settings.outputFolder else { return }
         let noteURL = folder.appendingPathComponent(entry.noteRelativePath)
         guard let text = await noteText(at: noteURL) else {
-            fail(entry, message: "The note wasn't found — it may have been moved or renamed.")
+            fail(entry, message: "Its note wasn't found. It may have been moved or renamed.")
             return
         }
         // Already carries a transcript link (the cron sweep beat us, or a
@@ -256,7 +256,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
             } else {
                 message = error.localizedDescription
             }
-            fail(entry, message: "Couldn't start the session: \(message)")
+            fail(entry, message: "Claude Code couldn't start: \(message)")
         }
     }
 
@@ -265,7 +265,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
             $0.status = .failed
             $0.lastError = message
         }
-        appState.transcriptDispatchLastError = "Transcript dispatch failed: \(message)"
+        appState.transcriptDispatchLastError = "The last video wasn't transcribed. \(NoteWords.sentence(message))"
         cooldownUntil = clock().addingTimeInterval(Self.failureCooldown)
         Self.log.warning("dispatch failed for \(entry.fingerprint, privacy: .public): \(message, privacy: .public)")
     }

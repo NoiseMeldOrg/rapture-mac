@@ -31,4 +31,20 @@ enum AllowlistInput {
         }
         return existing + [cleaned]
     }
+
+    /// Adds a sender, with a name to show when one is known. Adding someone
+    /// who is already there only fills in or updates the name.
+    static func add(_ value: String, name: String?, to settings: inout Settings) {
+        guard let cleaned = normalize(value) else { return }
+        settings.allowedHandles = appending(value, to: settings.allowedHandles)
+        guard let name, !name.isEmpty,
+              let stored = settings.allowedHandles.first(where: { $0.lowercased() == cleaned.lowercased() })
+        else { return }
+        settings.allowedNames[stored] = name
+    }
+
+    static func remove(_ handle: String, from settings: inout Settings) {
+        settings.allowedHandles.removeAll { $0 == handle }
+        settings.allowedNames[handle] = nil
+    }
 }

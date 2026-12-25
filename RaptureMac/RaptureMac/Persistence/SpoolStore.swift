@@ -33,7 +33,7 @@ final class SpoolStore {
         var errorDescription: String? {
             switch self {
             case .noSpoolDirectory(let detail):
-                return "Couldn't prepare the capture queue: \(detail)"
+                return "There's no room to keep waiting notes on this Mac. \(detail)"
             }
         }
     }

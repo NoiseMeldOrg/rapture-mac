@@ -31,10 +31,10 @@ struct ActivityEvent: Codable, Sendable, Equatable, Identifiable {
 
         var displayName: String {
             switch self {
-            case .iMessage: return "iMessage"
-            case .iPhoneApp: return "iPhone app"
+            case .iMessage: return "Text message"
+            case .iPhoneApp: return "Rapture on your iPhone"
             case .folder: return "Notes folder"
-            case .queue: return "Offline queue"
+            case .queue: return "Waiting notes"
             case .app: return "Rapture"
             }
         }

@@ -187,7 +187,7 @@ final class DestinationMonitorTests: XCTestCase {
         await monitor.tick()
         XCTAssertEqual(flusher.filedNames, [], "FIFO-strict: nothing skips a failing head")
         XCTAssertEqual(spool.count, 2)
-        XCTAssertEqual(appState.lastError, "Couldn't file queued capture: destination full")
+        XCTAssertEqual(appState.lastError, "destination full.")
 
         // Within the backoff window nothing retries…
         flusher.behavior = .succeed

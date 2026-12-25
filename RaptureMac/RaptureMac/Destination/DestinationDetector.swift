@@ -22,10 +22,10 @@ struct DetectedDestination: Equatable, Identifiable, Sendable {
 
     var isVault: Bool { source == .obsidian }
 
-    /// "Second Brain — Obsidian vault"
+    /// "Second Brain (Obsidian)"
     var label: String {
         switch source {
-        case .obsidian: return "\(name) — Obsidian vault"
+        case .obsidian: return "\(name) (Obsidian)"
         case .iCloudDrive, .dropbox, .googleDrive, .oneDrive: return name
         }
     }

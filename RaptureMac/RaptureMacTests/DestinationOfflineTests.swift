@@ -137,7 +137,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(spool.count, 1)
         XCTAssertEqual(appState.state.state.chatDbWatermark, 7, "spool is durable — watermark advances")
         XCTAssertEqual(appState.state.state.todayCount, 1, "counts at capture time")
-        XCTAssertEqual(sender.sent.map(\.text), ["✅ Queued — destination offline"])
+        XCTAssertEqual(sender.sent.map(\.text), [Replier.spooledOffline])
 
         let item = try XCTUnwrap(spool.items().first)
         XCTAssertEqual(item.metadata.source, .raptureMac)
@@ -193,7 +193,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(writer.calls, 1)
         XCTAssertEqual(spool.count, 1)
         XCTAssertNil(appState.lastError)
-        XCTAssertEqual(sender.sent.map(\.text), ["✅ Queued — destination offline"])
+        XCTAssertEqual(sender.sent.map(\.text), [Replier.spooledOffline])
     }
 
     func testWriteFailureWithVolumePresentKeepsErrorBehavior() async throws {
@@ -211,7 +211,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(spool.count, 0, "non-volume failures never spool")
         XCTAssertEqual(appState.lastError, "disk full")
         XCTAssertEqual(appState.state.state.chatDbWatermark, 0, "failed row replays")
-        XCTAssertEqual(sender.sent.map(\.text), ["✗ disk full"])
+        XCTAssertEqual(sender.sent.map(\.text), ["✗ Not saved yet. disk full."])
     }
 
     func testUnavailableWriterResultSpools() async throws {

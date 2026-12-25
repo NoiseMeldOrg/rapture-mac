@@ -1,8 +1,9 @@
+import AppKit
 import SwiftUI
 
-/// Settings → Triage → "Reminders & Calendar": the two independent handoff
-/// toggles (off by default), target pickers shown while enabled, a plain
-/// caption, and the last handoff error. Enabling a toggle drives the pre-prompt
+/// Settings → Extras → "Reminders and appointments": the two independent
+/// handoff toggles (off by default), target pickers shown while enabled, and
+/// the last handoff error. Enabling a toggle drives the pre-prompt
 /// → TCC request flow (`HandoffEnableFlow`); the toggle only persists ON after
 /// the grant lands, so there's no optimistic flicker.
 struct HandoffSettingsSection: View {
@@ -13,45 +14,53 @@ struct HandoffSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(
-                "Create Reminders from “remind me…” captures",
+            SettingToggle(
+                "Make a reminder when I say “remind me to…”",
+                help: "The note is saved too.",
                 isOn: toggleBinding(for: .reminder, keyPath: \.remindersHandoffEnabled)
             )
             if appState.settings.settings.remindersHandoffEnabled {
                 targetPicker(
-                    label: "Add to list",
-                    defaultLabel: "Default list",
+                    label: "Add them to",
+                    defaultLabel: "My usual list",
                     targets: reminderTargets,
                     selection: appState.settings.binding(for: \.remindersListID)
                 )
             }
 
-            Toggle(
-                "Create Calendar events from stated appointments",
+            SettingToggle(
+                "Put appointments in my calendar",
+                help: "When a note says a day and a time. Each one is an hour long.",
                 isOn: toggleBinding(for: .event, keyPath: \.calendarHandoffEnabled)
             )
             if appState.settings.settings.calendarHandoffEnabled {
                 targetPicker(
-                    label: "Add to calendar",
-                    defaultLabel: "Default calendar",
+                    label: "Add them to",
+                    defaultLabel: "My usual calendar",
                     targets: calendarTargets,
                     selection: appState.settings.binding(for: \.calendarID)
                 )
             }
 
-            Text("A capture that clearly says “remind me to…” becomes a Reminder; a stated appointment with a date and time becomes a 1-hour event. The note always files either way, the created item keeps the full dictation in its notes, and anything ambiguous just files. Dates read relative to when the note was dictated.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
             if let error = appState.handoffLastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                SettingStatus(tone: .problem, text: error)
+                if let kind = blockedKind {
+                    Button("Open System Settings") {
+                        NSWorkspace.shared.open(HandoffPrompt.settingsURL(for: kind))
+                    }
+                }
             }
         } header: {
-            Text("Reminders & Calendar")
+            Text("Reminders and appointments")
+        } footer: {
+            SettingHelp("You can undo each one in Activity.")
         }
         .onAppear { loadTargets() }
+    }
+
+    /// Which of the two the shown problem is about, when macOS blocks it.
+    private var blockedKind: HandoffKind? {
+        [HandoffKind.reminder, .event].first { appState.handoffLastError == HandoffEnableFlow.notAllowed($0) }
     }
 
     @ViewBuilder
@@ -69,7 +78,7 @@ struct HandoffSettingsSection: View {
             // A stored ID whose list/calendar no longer exists still renders
             // (creation falls back to the system default either way).
             if let current = selection.wrappedValue, !targets.contains(where: { $0.id == current }) {
-                Text("Missing target (uses default)").tag(String?.some(current))
+                Text("Gone (uses the usual one)").tag(String?.some(current))
             }
         }
     }

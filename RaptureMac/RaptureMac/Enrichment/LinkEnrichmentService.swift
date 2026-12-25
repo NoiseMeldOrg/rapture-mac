@@ -214,12 +214,12 @@ final class LinkEnrichmentService: LinkEnriching {
 
     private nonisolated static func giveUpMessage(for echo: LinkNoteEcho) -> String {
         if echo.type == .youtubeLink {
-            return "Couldn't fetch the transcript for the last YouTube link — the note filed normally"
+            return "Rapture couldn't get the words of the last YouTube video. Your note is saved."
         }
         if socialPlatform(rawMedia: echo.rawMedia) != nil {
-            return "Couldn't read the last social post link (it may be private or removed). The note filed normally."
+            return "Rapture couldn't read the last post. It may be private or removed. Your note is saved."
         }
-        return "Couldn't fetch the last article link — the note filed normally"
+        return "Rapture couldn't read the last web page. Your note is saved."
     }
 
     /// The social platform a link points at, if any. Recognized by host in this
@@ -377,7 +377,7 @@ final class LinkEnrichmentService: LinkEnriching {
                 if let first = appendTargets.first {
                     appState.activity.record(
                         .enriched, source: .app,
-                        "Link details saved: \(title ?? artifactURL.deletingPathExtension().lastPathComponent)",
+                        "Saved the text of a link: \(title ?? artifactURL.deletingPathExtension().lastPathComponent)",
                         path: folder.appendingPathComponent(first.relativePath))
                 }
                 if let first = appendTargets.first,

@@ -155,7 +155,7 @@ final class HandoffSeamTests: XCTestCase {
         await processor.process(batch: [event(rowid: 43, text: "remind me to water the plants")])
 
         XCTAssertTrue(spy.calls.isEmpty, "the note isn't filed yet — the flush seam owns the handoff")
-        XCTAssertEqual(sender.sent.first?.text, "✅ Queued — destination offline")
+        XCTAssertEqual(sender.sent.first?.text, Replier.spooledOffline)
     }
 
     func testWriteFailureDoesNotFireHandoff() async {

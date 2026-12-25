@@ -140,7 +140,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         clock.now += BatchProcessor.failureRetryBackoff
         _ = await processor.process(batch: batch)
         XCTAssertEqual(writer.writtenRowids, [5, 5], "retried after the backoff")
-        XCTAssertEqual(sender.sent, ["✗ Disk full"], "the failure reply goes out once, not per attempt")
+        XCTAssertEqual(sender.sent, ["✗ Not saved yet. Disk full."], "the failure reply goes out once, not per attempt")
 
         writer.failing = false
         clock.now += BatchProcessor.failureRetryBackoff
@@ -148,8 +148,8 @@ final class BatchProcessorRetryTests: XCTestCase {
         XCTAssertEqual(last.successCount, 1, "the note is filed, not lost")
         XCTAssertEqual(appState.state.state.chatDbWatermark, 5)
         XCTAssertNil(appState.lastError, "success clears the capture error")
-        XCTAssertEqual(sender.sent, ["✗ Disk full", "✅ Saved"])
-        XCTAssertTrue(appState.activity.recent.first?.summary.contains("filed on retry") == true)
+        XCTAssertEqual(sender.sent, ["✗ Not saved yet. Disk full.", "✅ Saved"])
+        XCTAssertTrue(appState.activity.recent.first?.summary.contains("saved on a later try") == true)
     }
 
     func testLaterRowsFileButWatermarkStaysBelowTheFailedRow() async {
@@ -199,7 +199,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         XCTAssertEqual(files.count, 1)
         let text = try String(contentsOf: rescueDir.appendingPathComponent(files[0]), encoding: .utf8)
         XCTAssertEqual(text, "the words that must survive")
-        XCTAssertTrue(appState.lastError?.contains("Gave up") == true)
+        XCTAssertTrue(appState.lastError?.contains(ProblemWords.stoppedTrying) == true)
         XCTAssertEqual(appState.activity.recent.first?.kind, .gaveUp)
     }
 
@@ -215,11 +215,11 @@ final class BatchProcessorRetryTests: XCTestCase {
 
         _ = await processor.process(batch: [event(3, "photo of the whiteboard")])
         XCTAssertEqual(sender.sent, ["✅ Saved · 1 attachment missing"])
-        XCTAssertTrue(appState.lastError?.contains("not downloaded yet") == true)
+        XCTAssertTrue(appState.lastError?.contains("hasn't reached this Mac yet") == true)
 
         writer.failedAttachments = []
         _ = await processor.process(batch: [event(4, "unrelated note")])
-        XCTAssertTrue(appState.lastError?.contains("not downloaded yet") == true,
+        XCTAssertTrue(appState.lastError?.contains("hasn't reached this Mac yet") == true,
                       "an unrelated success must not hide the missing attachment")
     }
 

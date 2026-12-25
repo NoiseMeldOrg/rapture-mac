@@ -43,6 +43,9 @@ struct PersistedState: Codable, Sendable, Equatable {
     /// The user dismissed the offer to gather Rapture's folders out of a
     /// vault root (M3).
     var vaultRootRescueDismissed: Bool
+    /// How far the first-run setup got. Nil for everyone who was using the app
+    /// before setup existed: it never opens on its own for them.
+    var setup: SetupProgress?
 
     init(
         chatDbWatermark: Int64 = 0,
@@ -68,7 +71,8 @@ struct PersistedState: Codable, Sendable, Equatable {
         pendingAttachmentRetries: [PendingAttachmentRetry] = [],
         defaultDestinationNudgeDismissed: Bool = false,
         destinationChoicePending: Bool = false,
-        vaultRootRescueDismissed: Bool = false
+        vaultRootRescueDismissed: Bool = false,
+        setup: SetupProgress? = nil
     ) {
         self.chatDbWatermark = chatDbWatermark
         self.selfHandlesCacheTs = selfHandlesCacheTs
@@ -94,6 +98,7 @@ struct PersistedState: Codable, Sendable, Equatable {
         self.defaultDestinationNudgeDismissed = defaultDestinationNudgeDismissed
         self.destinationChoicePending = destinationChoicePending
         self.vaultRootRescueDismissed = vaultRootRescueDismissed
+        self.setup = setup
     }
 
     enum CodingKeys: String, CodingKey {
@@ -121,6 +126,7 @@ struct PersistedState: Codable, Sendable, Equatable {
         case defaultDestinationNudgeDismissed
         case destinationChoicePending
         case vaultRootRescueDismissed
+        case setup
     }
 
     init(from decoder: Decoder) throws {
@@ -150,6 +156,9 @@ struct PersistedState: Codable, Sendable, Equatable {
         self.defaultDestinationNudgeDismissed = try c.decodeIfPresent(Bool.self, forKey: .defaultDestinationNudgeDismissed) ?? false
         self.destinationChoicePending = try c.decodeIfPresent(Bool.self, forKey: .destinationChoicePending) ?? false
         self.vaultRootRescueDismissed = try c.decodeIfPresent(Bool.self, forKey: .vaultRootRescueDismissed) ?? false
+        // An unknown step or status (a newer build's, a hand edit) means "leave
+        // this person alone", never a thrown error that would reset the file.
+        self.setup = (try? c.decodeIfPresent(SetupProgress.self, forKey: .setup)) ?? nil
         if let records = try c.decodeIfPresent([ErrorRecord].self, forKey: .errorRecords) {
             self.errorRecords = records
         } else if let legacy = self.lastError, !legacy.isEmpty {
@@ -160,6 +169,10 @@ struct PersistedState: Codable, Sendable, Equatable {
             self.errorRecords = []
         }
     }
+
+    /// True once the Messages database has been opened at least once: the
+    /// watermark is seeded on the first successful open.
+    var hasReadMessagesBefore: Bool { chatDbWatermark > 0 }
 
     /// Returns todayCount when `todayDate` falls on the same calendar day as `now`; 0 otherwise.
     /// Pure so views can render without persisting a midnight rollover.

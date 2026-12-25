@@ -43,7 +43,7 @@ enum DestinationChangeFlow {
                 return folder
             case .contain(let rawName):
                 guard let name = Containment.sanitizedContainerName(rawName) else {
-                    problem = "That name can't be used for a folder. Try another."
+                    problem = "A folder can't have that name. Try another."
                     continue
                 }
                 let container = folder.appendingPathComponent(name, isDirectory: true)
@@ -51,7 +51,7 @@ enum DestinationChangeFlow {
                 case .adopt:
                     return container
                 case .conflict:
-                    problem = "\"\(name)\" already holds other files. Pick a different name so Rapture's notes don't mix with them."
+                    problem = "“\(name)” already has other files in it. Pick a different name."
                     suggested = nextFreeName(after: name, in: folder, listDirectory: listDirectory)
                 }
             }
@@ -79,14 +79,19 @@ enum DestinationChangeFlow {
     }
 
     /// Picker → containment → consent → move. The one path every "change
-    /// the notes folder" entry point uses (menu, Choose Another Folder…, drop).
+    /// the notes folder" entry point uses (menu, Choose Another Folder…, drop,
+    /// setup). Returns the folder it settled on, or nil when the person
+    /// cancelled that question. Whether notes really go there now is for the
+    /// caller to check: the move can be cancelled or fail.
+    @discardableResult
     static func change(
         to chosen: URL,
         appState: AppState,
         prompt: ContainmentPrompt = DestinationPrompts.containment,
         consent: @escaping AppState.RelocationConsent = DestinationPrompts.consent
-    ) async {
-        guard let target = resolveTarget(chosen: chosen, prompt: prompt) else { return }
+    ) async -> URL? {
+        guard let target = resolveTarget(chosen: chosen, prompt: prompt) else { return nil }
         await appState.setOutputFolder(target, consent: consent)
+        return target
     }
 }

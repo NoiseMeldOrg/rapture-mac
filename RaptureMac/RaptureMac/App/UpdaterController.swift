@@ -2,8 +2,8 @@ import Combine
 import Foundation
 import Sparkle
 
-/// Thin wrapper around Sparkle's standard updater so SwiftUI can drive the menu's
-/// "Check for Updates…" item and the About tab's auto-update toggle.
+/// Thin wrapper around Sparkle's standard updater so SwiftUI can drive Settings → General's
+/// "Check Now" button and the auto-update toggle.
 ///
 /// `SPUStandardUpdaterController` owns the whole Sparkle lifecycle — scheduled background
 /// checks (gated by the user's `automaticallyChecksForUpdates` preference, which Sparkle
@@ -45,7 +45,7 @@ final class UpdaterController {
 
         // startingUpdater begins Sparkle's scheduled checks immediately; they only actually
         // fire if the user's automatic-check preference is on (default on via
-        // SUEnableAutomaticChecks, toggleable in Settings → About).
+        // SUEnableAutomaticChecks, toggleable in Settings → General).
         controller = SPUStandardUpdaterController(
             startingUpdater: started,
             updaterDelegate: nil,
@@ -69,7 +69,7 @@ final class UpdaterController {
         set { if started { controller.updater.automaticallyChecksForUpdates = newValue } }
     }
 
-    /// When Sparkle last checked the appcast, for display in the About tab.
+    /// When Sparkle last checked the appcast, for display in Settings → General.
     var lastUpdateCheckDate: Date? {
         started ? controller.updater.lastUpdateCheckDate : nil
     }

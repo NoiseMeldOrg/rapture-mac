@@ -1,117 +1,168 @@
 import XCTest
 @testable import Rapture
 
+/// The menu's answer to "is it working?": which problem wins, and that every
+/// answer says something a person can act on.
+@MainActor
 final class MenuBarStatusTests: XCTestCase {
 
-    func testCapturingByDefault() {
-        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, lastError: nil)
+    private func error(_ source: ErrorSource, _ message: String = "The disk is full", at seconds: TimeInterval = 0) -> ErrorRecord {
+        ErrorRecord(source: source, message: message, at: Date(timeIntervalSince1970: 1_800_000_000 + seconds))
+    }
+
+    func testWorkingByDefault() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false)
         XCTAssertEqual(line.kind, .capturing)
-        XCTAssertEqual(line.iconName, "text.bubble")
+        XCTAssertEqual(line.primary, "Working. Your notes are being saved.")
+        XCTAssertNil(line.fix)
     }
 
-    func testFullDiskAccessBeatsEverything() {
+    func testANewUserIsToldWhatToDoFirst() {
+        let texts = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, hasSavedNotes: false)
+        XCTAssertEqual(texts.kind, .capturing)
+        XCTAssertEqual(texts.primary, "Ready for your first note.")
+        XCTAssertTrue(texts.detail?.contains("Hey Siri") == true)
+
+        let iPhoneOnly = MenuBarStatus.line(permission: .notNeeded, automation: .ok, paused: false, hasSavedNotes: false)
+        XCTAssertTrue(iPhoneOnly.detail?.contains("Rapture app") == true, "no word about texting for someone who doesn't")
+    }
+
+    func testFullDiskAccessBeatsEverythingElse() {
         let line = MenuBarStatus.line(
-            permission: .fullDiskAccessRequired,
-            automation: .required,
-            paused: true,
-            lastError: "writer exploded"
-        )
+            permission: .fullDiskAccessRequired, automation: .required, paused: true,
+            destinationOffline: true, queuedCount: 1, errors: [error(.capture)])
         XCTAssertEqual(line.kind, .fullDiskAccessNeeded)
+        XCTAssertEqual(line.fix, .fullDiskAccess)
     }
 
-    func testAutomationBeatsPausedAndError() {
-        let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .required,
-            paused: true,
-            lastError: "writer exploded"
-        )
-        XCTAssertEqual(line.kind, .automationNeeded)
+    func testSomeoneWithoutTheMessagesPartIsNeverWarnedAboutIt() {
+        let line = MenuBarStatus.line(permission: .notNeeded, automation: .ok, paused: false)
+        XCTAssertEqual(line.kind, .capturing)
     }
 
-    func testPausedBeatsError() {
-        let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .ok,
-            paused: true,
-            lastError: "writer exploded"
-        )
+    func testNothingSwitchedOnIsSaidPlainly() {
+        let line = MenuBarStatus.line(permission: .notNeeded, automation: .ok, paused: false, iPhoneAppOn: false)
+        XCTAssertEqual(line.kind, .nothingOn)
+        XCTAssertEqual(line.fix, .phoneSettings)
+    }
+
+    // MARK: - What stops notes comes before what doesn't
+
+    func testPausedBeatsBlockedRepliesAndErrors() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .required, paused: true, errors: [error(.capture)])
         XCTAssertEqual(line.kind, .paused)
         XCTAssertEqual(line.iconName, "pause.fill")
+        XCTAssertEqual(line.fix, .resume)
     }
 
-    func testErrorShownWhenNothingElseWrong() {
+    func testPausedBeatsAMissingDrive() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: true, destinationOffline: true, queuedCount: 3)
+        XCTAssertEqual(line.kind, .paused)
+    }
+
+    func testAMissingDriveBeatsAnError() {
         let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .ok,
-            paused: false,
-            lastError: "writer exploded"
-        )
+            permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 3, errors: [error(.capture)])
+        XCTAssertEqual(line.kind, .destinationOffline)
+        XCTAssertEqual(line.primary, "Your notes drive isn't connected.")
+        XCTAssertEqual(line.detail, "3 new notes are safe on this Mac and move over when you connect it.")
+    }
+
+    func testAMissingDriveWithNothingWaitingNamesNoNumber() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, destinationOffline: true)
+        XCTAssertEqual(line.detail, "New notes stay safe on this Mac and move over when you connect it.")
+    }
+
+    func testASaveErrorIsNotHiddenByBlockedReplies() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, errors: [error(.capture)])
         XCTAssertEqual(line.kind, .error)
-        XCTAssertTrue(line.primary.contains("writer exploded"))
+        XCTAssertEqual(line.primary, "A note couldn't be saved.")
+    }
+
+    func testBlockedRepliesSayThatNotesAreSaved() {
+        let line = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, errors: [error(.reply)])
+        XCTAssertEqual(line.kind, .automationNeeded)
+        XCTAssertTrue(line.primary.contains("Notes are being saved"))
+        XCTAssertEqual(line.fix, .allowReplies)
+    }
+
+    func testAnOlderErrorThatStopsNotesBeatsANewerOneThatDoesNot() {
+        let line = MenuBarStatus.line(
+            permission: .ok, automation: .ok, paused: false,
+            errors: [error(.capture, at: 0), error(.ai, "Claude didn't accept your key", at: 60)])
+        XCTAssertEqual(line.primary, "A note couldn't be saved.")
     }
 
     func testEmptyErrorIsTreatedAsNoError() {
-        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, lastError: "")
+        let line = MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, errors: [error(.capture, "")])
         XCTAssertEqual(line.kind, .capturing)
     }
 
-    func testUnknownPermissionShowsCapturingDuringStartup() {
-        // .unknown is the pre-start state. Pipeline.start() resolves it to .ok or
-        // .fullDiskAccessRequired within milliseconds. Showing "Capturing" briefly is
-        // benign; explicitly flagging "FDA needed" before we've checked would be a lie.
-        let line = MenuBarStatus.line(permission: .unknown, automation: .ok, paused: false, lastError: nil)
+    func testUnknownPermissionShowsWorkingDuringStartup() {
+        // .unknown is the pre-start state. Pipeline.start() resolves it within
+        // milliseconds; warning before the check would be a lie.
+        let line = MenuBarStatus.line(permission: .unknown, automation: .ok, paused: false)
         XCTAssertEqual(line.kind, .capturing)
     }
 
-    // MARK: - Destination offline
+    // MARK: - Setup
 
-    func testDestinationOfflineBeatsError() {
-        let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .ok,
-            paused: false,
-            destinationOffline: true,
-            queuedCount: 3,
-            lastError: "writer exploded"
-        )
-        XCTAssertEqual(line.kind, .destinationOffline)
-        XCTAssertEqual(line.primary, "⚠ Destination offline — 3 queued")
+    func testUnfinishedSetupOffersToContinueOnlyWhileSomethingIsMissing() {
+        func line(_ permission: AppState.PermissionState, _ status: SetupProgress.Status, before: Bool = false) -> MenuBarStatus.Line {
+            MenuBarStatus.line(
+                permission: permission, automation: .ok, paused: false,
+                setup: SetupProgress(step: .welcome, status: status), hasReadMessagesBefore: before)
+        }
+        for status in [SetupProgress.Status.open, .waitingForRestart, .closed] {
+            XCTAssertEqual(line(.fullDiskAccessRequired, status).kind, .setupUnfinished)
+            XCTAssertEqual(line(.fullDiskAccessRequired, status).fix, .continueSetup)
+        }
+        XCTAssertEqual(line(.fullDiskAccessRequired, .finished).kind, .fullDiskAccessNeeded, "skipped in setup: say what is missing")
+        XCTAssertEqual(line(.ok, .open).kind, .capturing, "running setup again on a working app is not a problem")
+        XCTAssertEqual(line(.fullDiskAccessRequired, .closed, before: true).kind, .fullDiskAccessNeeded,
+                       "it was set up; the permission was lost")
     }
 
-    func testPausedBeatsDestinationOffline() {
-        let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .ok,
-            paused: true,
-            destinationOffline: true,
-            queuedCount: 3,
-            lastError: nil
-        )
-        XCTAssertEqual(line.kind, .paused)
-    }
+    // MARK: - Every state
 
-    func testFullDiskAccessBeatsDestinationOffline() {
-        let line = MenuBarStatus.line(
-            permission: .fullDiskAccessRequired,
-            automation: .ok,
-            paused: false,
-            destinationOffline: true,
-            queuedCount: 1,
-            lastError: nil
-        )
-        XCTAssertEqual(line.kind, .fullDiskAccessNeeded)
+    func testEveryProblemSaysMoreThanItsNameAndHasNoDeveloperWords() {
+        var lines = ErrorSource.allCases.map {
+            MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, errors: [error($0)])
+        }
+        lines += [
+            MenuBarStatus.line(permission: .fullDiskAccessRequired, automation: .ok, paused: false),
+            MenuBarStatus.line(permission: .fullDiskAccessRequired, automation: .ok, paused: false, setup: SetupProgress()),
+            MenuBarStatus.line(permission: .ok, automation: .required, paused: false),
+            MenuBarStatus.line(permission: .ok, automation: .ok, paused: true),
+            MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 1),
+            MenuBarStatus.line(permission: .notNeeded, automation: .ok, paused: false, iPhoneAppOn: false),
+        ]
+        for line in lines {
+            XCTAssertNotEqual(line.kind, .capturing)
+            XCTAssertTrue(line.primary.hasSuffix("."), line.primary)
+            XCTAssertFalse((line.detail ?? "").isEmpty, "\(line.primary) needs a reason or a next step")
+            PlainWords.check(line.primary)
+            PlainWords.check(line.detail ?? "")
+            if line.kind != .destinationOffline {
+                XCTAssertNotNil(line.fix, "\(line.primary) needs a way out")
+            }
+        }
     }
+}
 
-    func testDestinationOfflineWithNothingQueuedOmitsCount() {
-        let line = MenuBarStatus.line(
-            permission: .ok,
-            automation: .ok,
-            paused: false,
-            destinationOffline: true,
-            queuedCount: 0,
-            lastError: nil
-        )
-        XCTAssertEqual(line.primary, "⚠ Destination offline")
+/// Words the app must not show a person outside Settings → Advanced.
+enum PlainWords {
+    static let banned = [
+        "capture", "triage", "allowlist", "relay", "destination", "enrich", "handoff", "spool", "queue",
+        "deterministic", "markdown", "git", "repo", "scaffold", "raw", "daemon", "frontmatter", "output folder", "—", "–",
+    ]
+
+    static func check(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let words = text.lowercased()
+        for word in banned {
+            // Whole word (or its plural or verb ending), so "drawn" is not "raw".
+            let pattern = word.first?.isLetter == true ? "\\b\(word)(s|d|ed|r|ing)?\\b" : word
+            XCTAssertNil(words.range(of: pattern, options: .regularExpression), "“\(word)” in: \(text)", file: file, line: line)
+        }
     }
 }

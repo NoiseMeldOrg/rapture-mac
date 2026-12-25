@@ -1,35 +1,29 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
-/// Permission help. Shows the Full Disk Access steps when that is what's
-/// missing, otherwise the Automation (Messages replies) steps: the menu's
-/// "Show permissions help…" row opens this for either.
+/// Help for the two permissions, one at a time: Full Disk Access when that is
+/// what's missing, otherwise the Messages replies. "Fix This…" in the menu
+/// opens it. A new user meets Full Disk Access inside setup instead.
 struct PermissionsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismissWindow) private var dismissWindow
 
-    private static let fdaSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
-    private static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!
-
-    /// How long after opening System Settings before offering the relaunch
-    /// button: enough to flip the switch.
-    private static let reopenHintDelay: TimeInterval = 8
-
-    @State private var openedSettingsAt: Date?
-    @State private var showReopen = false
+    @State private var openedSettings = false
+    @State private var offersReopen = false
 
     var body: some View {
         Group {
             if appState.permissionState == .fullDiskAccessRequired {
                 fullDiskAccess
             } else {
-                automation
+                replies
             }
         }
         .padding(24)
-        .frame(minWidth: 480, minHeight: 340)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: appState.permissionState) { _, newValue in
-            if newValue == .ok, appState.automationPermissionState != .required {
+            if newValue == .ok || newValue == .notNeeded, appState.automationPermissionState != .required {
                 dismissWindow(id: "permissions")
             }
         }
@@ -39,101 +33,86 @@ struct PermissionsView: View {
 
     private var fullDiskAccess: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Rapture needs Full Disk Access")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text("Rapture reads your Messages so the notes you text yourself can be saved on this Mac. macOS only allows that with Full Disk Access.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Click Open System Settings below.", systemImage: "1.circle")
-                Label("Find Rapture in the list and turn it on.", systemImage: "2.circle")
-                Label("When macOS asks, click Quit & Reopen. If it doesn't ask, click Reopen Rapture here.", systemImage: "3.circle")
-            }
-            .font(.callout)
-            .fixedSize(horizontal: false, vertical: true)
-
-            Text("Not in the list? Click the **+** button in System Settings and add Rapture from your Applications folder.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
-
+            WindowTitle(
+                "Rapture can't read your Messages",
+                "Notes you text yourself are not being saved. Turn on Full Disk Access and they are again."
+            )
+            FullDiskAccessGuide(openedSettings: $openedSettings, offersReopen: $offersReopen)
             HStack {
-                Button("Quit") {
-                    NSApp.terminate(nil)
+                Button("I Only Use the iPhone App") {
+                    SetupFlow.setReadMessages(false, appState: appState)
+                    dismissWindow(id: "permissions")
                 }
-                .keyboardShortcut(.cancelAction)
-
+                .help("Rapture stops reading Messages and stops asking. You can turn it on again in Settings.")
                 Spacer()
-
-                if showReopen {
-                    Button("Reopen Rapture") {
-                        AppRelauncher.relaunch()
-                    }
-                    .help("Rapture must restart to use a permission you just turned on.")
+                Button("Not Now") { dismissWindow(id: "permissions") }
+                    .keyboardShortcut(.cancelAction)
+                if offersReopen {
+                    Button("Reopen Rapture") { AppRelauncher.relaunch() }
                 }
-
                 Button("Open System Settings") {
-                    NSWorkspace.shared.open(Self.fdaSettingsURL)
-                    openedSettingsAt = Date()
+                    FullDiskAccessGuide.openSystemSettings()
+                    openedSettings = true
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
-        }
-        .task(id: openedSettingsAt) {
-            guard openedSettingsAt != nil else { return }
-            try? await Task.sleep(for: .seconds(Self.reopenHintDelay))
-            showReopen = true
         }
     }
 
-    // MARK: - Automation
+    // MARK: - Replies in Messages
 
-    private var automation: some View {
+    private var replies: some View {
         VStack(alignment: .leading, spacing: 20) {
+            WindowTitle(
+                "Let Rapture text you back",
+                "Your notes are being saved. Only the “✅ Saved” replies are blocked, because your Mac doesn't let Rapture use Messages."
+            )
             VStack(alignment: .leading, spacing: 8) {
-                Text("Let Rapture reply in Messages")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text("Your notes are still being saved. Only the \"✅ Saved\" replies are blocked, because macOS turned off Rapture's permission to control Messages.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Label("Click **Open System Settings** below.", systemImage: "1.circle.fill")
+                Label("Under **Rapture**, turn on **Messages**.", systemImage: "2.circle.fill")
+                Label("The next reply goes through, and this warning goes away.", systemImage: "3.circle.fill")
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Click Open System Settings below.", systemImage: "1.circle")
-                Label("Under Rapture, turn on Messages.", systemImage: "2.circle")
-                Label("The next reply goes through and this warning clears.", systemImage: "3.circle")
-            }
-            .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
-
-            Text("Don't want replies? Choose Never reply in Settings → General, and this warning goes away.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
-
             HStack {
-                Button("Never Reply") {
+                Button("I Don't Want Replies") {
                     appState.settings.update { $0.replyMode = .off }
                     appState.automationPermissionState = .unknown
                     appState.clearError(source: .reply)
                     dismissWindow(id: "permissions")
                 }
                 Spacer()
+                Button("Not Now") { dismissWindow(id: "permissions") }
+                    .keyboardShortcut(.cancelAction)
                 Button("Open System Settings") {
-                    NSWorkspace.shared.open(Self.automationSettingsURL)
+                    NSWorkspace.shared.open(SystemSettingsPage.automation)
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+/// The title and one or two sentences at the top of a window or setup step.
+struct WindowTitle: View {
+    let title: String
+    let detail: String?
+
+    init(_ title: String, _ detail: String? = nil) {
+        self.title = title
+        self.detail = detail
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.title2)
+                .fontWeight(.semibold)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

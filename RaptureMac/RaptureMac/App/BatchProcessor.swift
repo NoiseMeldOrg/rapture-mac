@@ -348,7 +348,7 @@ final class BatchProcessor {
                 }
 
                 guard let folder = settings.outputFolder else {
-                    if await failed(captured, key: key, reason: "No output folder configured", result: nil, settings: settings) {
+                    if await failed(captured, key: key, reason: "There's no notes folder yet.", result: nil, settings: settings) {
                         resolve(event)
                         advance(event.rowid)
                     } else {
@@ -384,7 +384,7 @@ final class BatchProcessor {
                     appState.state.recordSuccess(at: Date())
                     appState.activity.record(
                         .filed, source: .iMessage,
-                        wasRetry ? "\(Self.noteName(url)) (filed on retry)" : Self.noteName(url),
+                        wasRetry ? "\(Self.noteName(url)) (saved on a later try)" : Self.noteName(url),
                         path: url
                     )
                     advance(event.rowid)
@@ -486,7 +486,10 @@ final class BatchProcessor {
             Self.log.info("spooled rowid=\(captured.event.rowid) as \(item.name, privacy: .public) (destination offline)")
             appState.state.recordSuccess(at: Date())
             appState.clearError(source: .queue)
-            appState.activity.record(.queued, source: .iMessage, Self.titleHint(captured.decodedText))
+            appState.activity.record(
+                .queued, source: .iMessage,
+                "\(Self.titleHint(captured.decodedText)) is safe on this Mac and waits for your notes folder."
+            )
             outcome.successCount += 1
             contentDedupCache.track(
                 handle: handleForDedup,
@@ -505,7 +508,7 @@ final class BatchProcessor {
             // Spool write failed (app-support container unwritable — should not
             // happen). The row stays unresolved: watermark held, retried after
             // the backoff, rescued after the give-up window like a failed write.
-            let reason = "Couldn't queue capture: \(error.localizedDescription)"
+            let reason = "Rapture couldn't keep it for later. \(NoteWords.sentence(error.localizedDescription))"
             Self.log.error("\(reason, privacy: .public)")
             let key = Self.failureKey(captured.event)
             if await failed(captured, key: key, reason: reason, result: nil, settings: settings) {
@@ -538,8 +541,8 @@ final class BatchProcessor {
             pendingFailures[key] = nil
             let rescued = rescue(captured)
             let when = captured.event.dateUTC.formatted(date: .abbreviated, time: .shortened)
-            let message = rescued.map { "Gave up filing a note from \(when). Its text is saved in \($0.lastPathComponent)." }
-                ?? "Gave up filing a note from \(when): \(reason)"
+            let message = rescued.map { "\(ProblemWords.stoppedTrying) to save a note from \(when). Its words are safe in the file \($0.lastPathComponent)." }
+                ?? "\(ProblemWords.stoppedTrying) to save a note from \(when). \(NoteWords.sentence(reason))"
             appState.recordError(message, source: .capture)
             appState.activity.record(.gaveUp, source: .iMessage, message, path: rescued)
             return rescued != nil
@@ -550,7 +553,7 @@ final class BatchProcessor {
             appState.recordError(reason, source: .capture)
             appState.activity.record(
                 .failed, source: .iMessage,
-                "\(Self.titleHint(captured.decodedText)): \(reason). Retrying every minute."
+                "\(Self.titleHint(captured.decodedText)) couldn't be saved. \(NoteWords.sentence(reason)) Rapture tries again every minute."
             )
             if let result {
                 queueReply { [replier] in
@@ -585,7 +588,8 @@ final class BatchProcessor {
 
     private func attachmentMissing(url: URL, captured: CapturedMessage, failedSourcePaths: [String], source: ActivityEvent.Source) {
         let count = failedSourcePaths.count
-        let message = "\(count) \(count == 1 ? "attachment" : "attachments") not downloaded yet for \(Self.noteName(url)). Retrying."
+        let what = NoteWords.count(count, "photo or file", "photos or files")
+        let message = "\(what) for “\(NoteWords.title(of: url))” \(count == 1 ? "hasn't" : "haven't") reached this Mac yet. Rapture keeps trying."
         appState.recordError(message, source: .attachments)
         appState.activity.record(.attachmentMissing, source: source, message, path: url)
         let missing = captured.event.attachments.filter { failedSourcePaths.contains($0.sourcePath) }
@@ -604,7 +608,7 @@ final class BatchProcessor {
     /// a filename (failed or queued).
     nonisolated static func titleHint(_ text: String) -> String {
         let title = TitleDeriver.voiceNoteTitle(from: text)
-        return "\"\(title)\""
+        return "“\(title)”"
     }
 
 }

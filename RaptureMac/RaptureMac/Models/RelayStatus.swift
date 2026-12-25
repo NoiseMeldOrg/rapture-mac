@@ -1,6 +1,6 @@
 import Foundation
 
-/// Transient status of the relay capture source, surfaced in Settings → General.
+/// Transient status of the relay capture source, surfaced in Settings → Phone.
 /// Filing errors are deliberately not represented here; they live on
 /// `AppState.relayLastError` so a per-tick status post can never clobber one.
 enum RelayStatus: Equatable, Sendable {

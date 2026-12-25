@@ -13,13 +13,19 @@ enum HandoffEnableFlow {
         var error: String?
     }
 
+    /// Shown next to an "Open System Settings" button.
+    nonisolated static func notAllowed(_ kind: HandoffKind) -> String {
+        kind == .reminder
+            ? "Your Mac doesn't allow Rapture to use Reminders. Turn Rapture on under Privacy & Security > Reminders, then try again."
+            : "Your Mac doesn't allow Rapture to use your calendar. Turn Rapture on under Privacy & Security > Calendars, then try again."
+    }
+
     static func enable(
         kind: HandoffKind,
         client: any EventKitClient,
         prePrompt: @MainActor () -> Bool,
         showDenied: @MainActor () -> Void
     ) async -> Result {
-        let pane = kind == .reminder ? "Reminders" : "Calendars"
         switch client.authorizationStatus(for: kind) {
         case .authorized:
             return Result(enabled: true, error: nil)
@@ -33,13 +39,13 @@ enum HandoffEnableFlow {
             showDenied()
             return Result(
                 enabled: false,
-                error: "\(kind.displayName) access was declined — allow it in System Settings › Privacy & Security › \(pane), then try again."
+                error: notAllowed(kind)
             )
         case .denied:
             showDenied()
             return Result(
                 enabled: false,
-                error: "\(kind.displayName) access is off — allow it in System Settings › Privacy & Security › \(pane), then try again."
+                error: notAllowed(kind)
             )
         }
     }

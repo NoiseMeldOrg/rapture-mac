@@ -99,11 +99,11 @@ final class HandoffManager: HandoffProcessing {
                     outcome.reminderCreated = true
                     noteSuccess(.reminder)
                     appState.activity.record(
-                        .reminderCreated, source: .app, "Reminder created: \(title)",
+                        .reminderCreated, source: .app, "Made a reminder: \(title)",
                         undo: ActivityEvent.Undo(kind: .reminder, identifier: identifier))
                     Self.log.info("reminder created: \(title, privacy: .private)")
                 } catch {
-                    reportError("Couldn't create reminder: \(error.localizedDescription)")
+                    reportError("The last reminder wasn't made. \(NoteWords.sentence(error.localizedDescription))")
                 }
 
             case .event(let title, let start):
@@ -134,11 +134,11 @@ final class HandoffManager: HandoffProcessing {
                     noteSuccess(.event)
                     appState.activity.record(
                         .eventCreated, source: .app,
-                        "Calendar event created: \(title), \(start.formatted(date: .abbreviated, time: .shortened))",
+                        "Added to your calendar: \(title), \(start.formatted(date: .abbreviated, time: .shortened))",
                         undo: ActivityEvent.Undo(kind: .event, identifier: identifier))
                     Self.log.info("event created: \(title, privacy: .private)")
                 } catch {
-                    reportError("Couldn't create event: \(error.localizedDescription)")
+                    reportError("The last appointment wasn't added. \(NoteWords.sentence(error.localizedDescription))")
                 }
             }
         }
@@ -190,7 +190,7 @@ final class HandoffManager: HandoffProcessing {
         guard client.authorizationStatus(for: kind) == .authorized else {
             if !reportedAuthFailure.contains(kind) {
                 reportedAuthFailure.insert(kind)
-                reportError("\(kind.displayName) access is off — re-enable it in System Settings › Privacy & Security")
+                reportError(HandoffEnableFlow.notAllowed(kind))
             }
             return false
         }

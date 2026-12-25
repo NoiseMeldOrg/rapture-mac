@@ -27,7 +27,7 @@ final class ReplierTests: XCTestCase {
 
     func testReplyAllFailure() {
         let text = Replier.composeReplyText(replyMode: .all, outcome: .failure(reason: "Folder not writable"))
-        XCTAssertEqual(text, "✗ Folder not writable")
+        XCTAssertEqual(text, "✗ Not saved yet. Folder not writable.")
     }
 
     func testReplyErrorsOnlySuccessSuppressed() {
@@ -37,7 +37,7 @@ final class ReplierTests: XCTestCase {
 
     func testReplyErrorsOnlyFailureFires() {
         let text = Replier.composeReplyText(replyMode: .errorsOnly, outcome: .failure(reason: "Disk full"))
-        XCTAssertEqual(text, "✗ Disk full")
+        XCTAssertEqual(text, "✗ Not saved yet. Disk full.")
     }
 
     func testReplyOffNeverFires() {
@@ -55,7 +55,7 @@ final class ReplierTests: XCTestCase {
     // MARK: - composeSpooledReplyText
 
     func testSpooledReplyIsHonestQueuedVariant() {
-        XCTAssertEqual(Replier.composeSpooledReplyText(replyMode: .all), "✅ Queued — destination offline")
+        XCTAssertEqual(Replier.composeSpooledReplyText(replyMode: .all), Replier.spooledOffline)
     }
 
     func testSpooledReplyIsSuccessTierSilentForErrorsOnlyAndOff() {
@@ -72,12 +72,12 @@ final class ReplierTests: XCTestCase {
 
     func testCatchupTextWithFailures() {
         let text = Replier.composeCatchupText(successCount: 4, failureCount: 1)
-        XCTAssertEqual(text, "📥 Caught up: 4 notes (1 failed)")
+        XCTAssertEqual(text, "📥 Caught up: 4 notes (1 not saved)")
     }
 
     func testCatchupTextZeroSuccessWithFailures() {
         let text = Replier.composeCatchupText(successCount: 0, failureCount: 3)
-        XCTAssertEqual(text, "📥 Caught up: 0 notes (3 failed)")
+        XCTAssertEqual(text, "📥 Caught up: 0 notes (3 not saved)")
     }
 
     // MARK: - shouldSendCatchupSummary (echo-loop guard)

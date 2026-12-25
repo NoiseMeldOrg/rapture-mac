@@ -29,7 +29,7 @@ struct SettingsIntegrationsView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        Text("No integrations are included in this version of Rapture. Your notes folder still works with any AI assistant that can read files.")
+        Text("There are no ready-made setups in this copy.")
             .font(.callout)
             .foregroundStyle(.secondary)
             .padding()
@@ -90,7 +90,7 @@ struct ConsumerCardView: View {
 
     @ViewBuilder
     private var infoCardFooter: some View {
-        Text("This integration is documentation-only in the app. Follow the README to install manually.")
+        Text("Follow the steps in its README.")
             .font(.caption)
             .foregroundStyle(.secondary)
     }
@@ -179,7 +179,7 @@ struct InstallSectionView: View {
     @ViewBuilder
     private func missingPrereqsView(_ items: [MissingItem]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Missing prerequisites:")
+            Text("Install these first:")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             ForEach(items) { item in
@@ -207,11 +207,11 @@ struct InstallSectionView: View {
     @ViewBuilder
     private func tccRow(_ entries: [TCCEntry]) -> some View {
         HStack(spacing: 8) {
-            Text("Permissions:")
+            Text("Needs permission:")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             ForEach(entries) { entry in
-                Button("Grant \(entry.name)…") {
+                Button("Allow \(entry.name)…") {
                     NSWorkspace.shared.open(entry.url)
                 }
                 .buttonStyle(.bordered)
@@ -234,7 +234,7 @@ struct InstallSectionView: View {
                 .font(.caption)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 2) {
-                Label("Failed.", systemImage: "xmark.octagon.fill")
+                Label("That didn't work.", systemImage: "xmark.octagon.fill")
                     .foregroundStyle(.red)
                     .font(.caption)
                 Text(message)
@@ -283,8 +283,8 @@ struct StatusPillView: View {
         switch pill {
         case .notInstalled:        return "Not installed"
         case .installed:           return "Installed"
-        case .partiallyInstalled:  return "Partial"
-        case .unknown:             return "Unknown"
+        case .partiallyInstalled:  return "Half installed"
+        case .unknown:             return "Not checked"
         }
     }
 

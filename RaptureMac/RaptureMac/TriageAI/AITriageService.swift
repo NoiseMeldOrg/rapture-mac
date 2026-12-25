@@ -190,23 +190,23 @@ final class AITriageService: AITriageProviding {
             // one. That is a standing problem, not a one-capture miss, so it
             // also reaches the menu and the Activity window (notes still file).
             if !keyRejected {
-                appState.recordError("Anthropic rejected your API key, so AI sorting is off. Notes still file without it. Update the key in Settings → Triage.", source: .ai)
-                appState.activity.record(.warning, source: .app, "Anthropic rejected your API key. AI sorting is off until you save a working key in Settings → Triage.")
+                appState.recordError("Claude didn't accept your key. Save a working key in Settings > Advanced.", source: .ai)
+                appState.activity.record(.warning, source: .app, "Claude didn't accept your key. Your notes are saved without better titles until you save a working key in Settings > Advanced.")
             }
             keyRejected = true
-            report("Anthropic rejected the API key — check it in Settings › Triage")
+            report("Claude didn't accept your key. Save a working key in Settings > Advanced.")
             refreshStatus()
         case .timeout:
-            transportStrike("AI triage timed out — captures are filing without it")
+            transportStrike("The last note took too long, so it was saved without a better title.")
         case .network(let description):
-            transportStrike("AI triage couldn't reach the network: \(description)")
+            transportStrike("Claude couldn't be reached, so the last note was saved without a better title. \(NoteWords.sentence(description))")
         case .http(let status):
-            transportStrike("Anthropic returned HTTP \(status) — captures are filing without AI")
+            transportStrike("Claude had a problem (error \(status)), so the last note was saved without a better title.")
         case .refusal:
             // Per-capture miss, not a transport strike: the next capture is fine.
-            report("The AI engine declined this capture; it filed deterministically")
+            report("The AI declined the last note, so it was saved without a better title.")
         case .truncated, .invalidOutput:
-            report("The AI engine returned unusable output; the capture filed deterministically")
+            report("The AI gave no usable answer, so the last note was saved without a better title.")
         case .unavailable:
             refreshStatus()
         }
@@ -217,7 +217,7 @@ final class AITriageService: AITriageProviding {
         consecutiveTransportFailures += 1
         if consecutiveTransportFailures >= Self.cooldownThreshold {
             if cooldownUntil == nil {
-                appState.activity.record(.warning, source: .app, "AI sorting paused for a while after repeated failures: \(message). Notes still file without it.")
+                appState.activity.record(.warning, source: .app, "Better titles are paused for a while after several problems. Your notes are still saved. \(message)")
             }
             cooldownUntil = clock().addingTimeInterval(Self.failureCooldown)
         }

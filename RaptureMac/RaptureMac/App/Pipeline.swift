@@ -83,6 +83,10 @@ final class Pipeline {
     private var destinationMonitor: DestinationMonitor?
     private var backupHealthMonitor: BackupHealthMonitor?
     private var started = false
+    /// Goes up each time the Messages part starts or stops. Whatever was
+    /// waiting on the database when it was switched off sees that it is no
+    /// longer current and does nothing.
+    private var messagesRun = 0
 
     init(appState: AppState) {
         self.appState = appState
@@ -96,7 +100,11 @@ final class Pipeline {
         guard !ProcessInfo.processInfo.isRunningXCTests else { return }
         guard !started else { return }
         started = true
-        appState.settings.ensureDefaultOutputFolder()
+        // A new user picks the folder in setup. Making the default one here
+        // would have macOS ask about the Documents folder before the welcome.
+        if !SetupFlow.holdsDefaultFolder(appState: appState) {
+            appState.settings.ensureDefaultOutputFolder()
+        }
         seedLaunchAtLogin()
         // Relay capture needs no chat.db, so it starts before (and independent of)
         // the FDA-gated iMessage path: relayed notes still file while FDA is pending.
@@ -112,39 +120,63 @@ final class Pipeline {
         // Transcript dispatch drain loop; no FDA, no networking of its own
         // (spawns the user's local claude CLI at most).
         transcriptDispatch.start()
-        await attemptStart()
+        await applyMessagesSetting()
+    }
+
+    /// Starts or stops the Messages part to match `Settings.readMessages`.
+    /// Called at launch and whenever the setting changes. Off means the
+    /// Messages database is never opened. Turning it on again continues from
+    /// the watermark, so texts sent in between are saved, as after a pause.
+    func applyMessagesSetting() async {
+        guard started else { return }
+        stopMessages()
+        guard appState.settings.settings.readMessages else {
+            appState.permissionState = .notNeeded
+            appState.clearError(source: .messagesDatabase)
+            return
+        }
+        if appState.permissionState == .notNeeded { appState.permissionState = .unknown }
+        await attemptStart(run: messagesRun)
+    }
+
+    /// Stops reading Messages. A batch that is being saved is not interrupted:
+    /// stopping the watcher ends its stream, and the consumer leaves its loop
+    /// after the batch in hand.
+    private func stopMessages() {
+        messagesRun += 1
+        fdaPollTask?.cancel()
+        watcher?.stop()
+        attachmentRetrier.cancelAll()
+        resolver?.stop()
+        selfChatResolver?.stop()
+        fdaPollTask = nil
+        consumerTask = nil
+        watcher = nil
+        resolver = nil
+        selfChatResolver = nil
+        batchProcessor = nil
+        dbPool = nil
     }
 
     func stop() {
-        fdaPollTask?.cancel()
         consumerTask?.cancel()
+        stopMessages()
         relayConsumerTask?.cancel()
         triageConsumerTask?.cancel()
-        watcher?.stop()
         relayWatcher?.stop()
         triageWatcher?.stop()
         destinationMonitor?.stop()
         backupHealthMonitor?.stop()
         linkEnrichment.stop()
         transcriptDispatch.stop()
-        attachmentRetrier.cancelAll()
-        resolver?.stop()
-        selfChatResolver?.stop()
-        fdaPollTask = nil
-        consumerTask = nil
         relayConsumerTask = nil
         triageConsumerTask = nil
-        watcher = nil
         relayWatcher = nil
         relayProcessor = nil
         triageWatcher = nil
         triageProcessor = nil
         destinationMonitor = nil
         backupHealthMonitor = nil
-        resolver = nil
-        selfChatResolver = nil
-        batchProcessor = nil
-        dbPool = nil
         started = false
     }
 
@@ -162,7 +194,7 @@ final class Pipeline {
         else { return }
         do {
             try LaunchAtLoginController.setEnabled(true)
-            appState.activity.record(.info, source: .app, "Rapture now starts when you log in, so capture keeps running after a restart. Change it in Settings → General.")
+            appState.activity.record(.info, source: .app, "Rapture now opens when you log in, so your notes keep being saved after a restart. Change it in Settings > General.")
         } catch {
             Self.log.error("login item registration failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -199,6 +231,8 @@ final class Pipeline {
         relayConsumerTask = Task { [weak self] in
             for await batch in stream {
                 guard let self else { break }
+                // Setup may still be open. A note never waits for its answer.
+                self.appState.settings.ensureDefaultOutputFolder()
                 await self.relayProcessor?.process(batch: batch)
             }
         }
@@ -264,23 +298,24 @@ final class Pipeline {
         monitor.start()
     }
 
-    private func attemptStart() async {
+    private func attemptStart(run: Int) async {
         do {
             let pool = try ChatDB.open()
             try await Self.smokeTest(pool: pool)
-            await beginCapture(with: pool)
+            await beginCapture(with: pool, run: run)
         } catch {
+            guard run == messagesRun else { return }
             if ChatDB.looksLikePermissionError(error) {
                 Self.log.warning("FDA not granted yet: \(error.localizedDescription, privacy: .public)")
             } else {
                 Self.log.error("Unexpected open failure: \(error.localizedDescription, privacy: .public)")
             }
             appState.permissionState = .fullDiskAccessRequired
-            startFDAPolling()
+            startFDAPolling(run: run)
         }
     }
 
-    private func startFDAPolling() {
+    private func startFDAPolling(run: Int) {
         fdaPollTask?.cancel()
         fdaPollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -289,7 +324,7 @@ final class Pipeline {
                 do {
                     let pool = try ChatDB.open()
                     try await Self.smokeTest(pool: pool)
-                    await self.beginCapture(with: pool)
+                    await self.beginCapture(with: pool, run: run)
                     return
                 } catch {
                     if !ChatDB.looksLikePermissionError(error) {
@@ -300,20 +335,26 @@ final class Pipeline {
         }
     }
 
-    private func beginCapture(with pool: DatabasePool) async {
+    private func beginCapture(with pool: DatabasePool, run: Int) async {
+        guard run == messagesRun else { return }
         dbPool = pool
         appState.permissionState = .ok
+        // An error left over from before a restart is settled by this open.
+        appState.clearError(source: .messagesDatabase)
 
         await seedWatermarkIfNeeded(pool: pool)
+        guard run == messagesRun else { return }
 
         let resolver = SelfHandleResolver(dbPool: pool)
         await resolver.start()
+        guard run == messagesRun else { return resolver.stop() }
         self.resolver = resolver
 
         let selfChatResolver = SelfChatResolver(dbPool: pool) { [weak resolver] in
             resolver?.currentHandlesSnapshot() ?? []
         }
         await selfChatResolver.start()
+        guard run == messagesRun else { return selfChatResolver.stop() }
         self.selfChatResolver = selfChatResolver
 
         let batchProcessor = BatchProcessor(
@@ -351,8 +392,9 @@ final class Pipeline {
             watermarkProvider: {
                 await MainActor.run { appState.state.state.chatDbWatermark }
             },
-            onHealth: { error in
+            onHealth: { [weak self] error in
                 await MainActor.run {
+                    guard self?.messagesRun == run else { return }
                     guard let error else {
                         appState.clearError(source: .messagesDatabase)
                         if appState.permissionState == .fullDiskAccessRequired {
@@ -366,17 +408,18 @@ final class Pipeline {
                         appState.permissionState = .fullDiskAccessRequired
                     }
                     appState.recordError(
-                        "Can't read your Messages, so new texts aren't being captured: \(error.localizedDescription)",
-                        source: .messagesDatabase
+                        "Your Mac didn't let Rapture read your Messages.",
+                        source: .messagesDatabase, technical: error.localizedDescription
                     )
-                    appState.activity.record(.warning, source: .iMessage, "Stopped being able to read Messages: \(error.localizedDescription)")
+                    appState.activity.record(.warning, source: .iMessage, "Rapture can't read your Messages, so new texts are not being saved.")
                 }
             }
         )
 
         consumerTask = Task { [weak self] in
             for await batch in stream {
-                guard let self else { break }
+                guard let self, run == self.messagesRun else { break }
+                self.appState.settings.ensureDefaultOutputFolder()
                 await self.batchProcessor?.process(batch: batch)
                 _ = self
             }

@@ -4,20 +4,27 @@
 Called by Scripts/release.sh after the DMG is signed with sign_update.
 Usage:
   append_appcast_item.py <appcast.xml> <shortVersion> <buildVersion> \
-                         <dmgURL> <sigAttrs> <pubDate> <releaseLink>
+                         <dmgURL> <sigAttrs> <pubDate> <releaseLink> [notesFile]
 
 <sigAttrs> is the raw output of `sign_update`, e.g.
   sparkle:edSignature="BASE64==" length="1234"
 which is embedded directly into the <enclosure> tag.
+
+<notesFile>, when given and not empty, is an HTML fragment (from
+release_notes_html.py) that the update window shows as "what's new".
 """
 import sys
 
 def main() -> int:
-    if len(sys.argv) != 8:
+    if len(sys.argv) not in (8, 9):
         print(__doc__, file=sys.stderr)
         return 2
     appcast, shortv, build, url, sig, pubdate, link = sys.argv[1:8]
     marker = "<!-- appcast:items -->"
+    notes = open(sys.argv[8], encoding="utf-8").read().strip() if len(sys.argv) == 9 else ""
+    # "]]>" would end the CDATA early and break the feed for everybody.
+    notes = notes.replace("]]>", "]]&gt;")
+    description = f"      <description><![CDATA[\n{notes}\n]]></description>\n" if notes else ""
 
     text = open(appcast, encoding="utf-8").read()
     if marker not in text:
@@ -35,6 +42,7 @@ def main() -> int:
         f"      <sparkle:shortVersionString>{shortv}</sparkle:shortVersionString>\n"
         "      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>\n"
         f"      <link>{link}</link>\n"
+        f"{description}"
         f'      <enclosure url="{url}" type="application/octet-stream" {sig} />\n'
         "    </item>"
     )

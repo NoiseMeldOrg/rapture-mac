@@ -291,8 +291,15 @@ else
       DL_URL="https://github.com/NoiseMeldOrg/rapture-mac/releases/download/v$VERSION/Rapture-$VERSION.dmg"
       LINK_URL="https://github.com/NoiseMeldOrg/rapture-mac/releases/tag/v$VERSION"
       PUBDATE="$(date -u +'%a, %d %b %Y %H:%M:%S +0000')"
+      # What's new, for the update window. A release without it still updates.
+      NOTES_HTML="$DERIVED/release-notes-$VERSION.html"
+      if ! python3 "$REPO_ROOT/Scripts/release_notes_html.py" "$REPO_ROOT/CHANGELOG.md" > "$NOTES_HTML"; then
+        echo "WARNING: no [Unreleased] notes in CHANGELOG.md; the update window will show none." >&2
+        : > "$NOTES_HTML"
+      fi
       python3 "$REPO_ROOT/Scripts/append_appcast_item.py" \
-        "$REPO_ROOT/appcast.xml" "$VERSION" "$BUILD" "$DL_URL" "$SIG_ATTRS" "$PUBDATE" "$LINK_URL"
+        "$REPO_ROOT/appcast.xml" "$VERSION" "$BUILD" "$DL_URL" "$SIG_ATTRS" "$PUBDATE" "$LINK_URL" "$NOTES_HTML"
+      python3 -c 'import sys, xml.dom.minidom as x; x.parse(sys.argv[1])' "$REPO_ROOT/appcast.xml"
       echo "appcast.xml updated for v$VERSION (commit it with the release; see CONTRIBUTING -> Publish the build)."
     fi
   fi

@@ -4,6 +4,10 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [1.0.177] - 2026-12-25: Easy setup, plain words, and updates that never interrupt
+
+Built from commit `a3fb588`. SHA-256: `c980c004c22a97e06c5e853ea85815bf94c7147f1338b74e025f73256bee33b6`.
+
 **Is it working?** The menu now answers in one sentence: your notes are being saved, or what is wrong and how to fix it.
 
 **Updates are easy.** Rapture looks for a new version when it starts. If one comes out later, you only see a dot on the icon. From the next update on, it finishes saving your notes before it restarts.

@@ -14,6 +14,22 @@
     <language>en</language>
     <!-- appcast:items -->
     <item>
+      <title>1.0.177</title>
+      <pubDate>Fri, 25 Dec 2026 22:20:35 +0000</pubDate>
+      <sparkle:version>1000177</sparkle:version>
+      <sparkle:shortVersionString>1.0.177</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/NoiseMeldOrg/rapture-mac/releases/tag/v1.0.177</link>
+      <description><![CDATA[
+<p><b>Is it working?</b> The menu now answers in one sentence: your notes are being saved, or what is wrong and how to fix it.</p>
+<p><b>Updates are easy.</b> Rapture looks for a new version when it starts. If one comes out later, you only see a dot on the icon. From the next update on, it finishes saving your notes before it restarts.</p>
+<p><b>Settings are simpler.</b> Four tabs in plain words. Everything you set stays as it was.</p>
+<p><b>Only use the iPhone app?</b> Turn off Settings &gt; Phone &gt; Texts I send myself, and Rapture stops asking for Full Disk Access.</p>
+<p><b>Save texts from other people</b> by picking them from Contacts.</p>
+]]></description>
+      <enclosure url="https://github.com/NoiseMeldOrg/rapture-mac/releases/download/v1.0.177/Rapture-1.0.177.dmg" type="application/octet-stream" sparkle:edSignature="j2juI3xQn50+B/f1dr42rDU/VDj+IKi2i8HdzYHEiUV0g/1CMhRz4ui9/sdCHVr2rNKoDDulkMEDlfhhyjRJAQ==" length="5307420" />
+    </item>
+    <item>
       <title>1.0.153</title>
       <pubDate>Mon, 23 Nov 2026 19:28:10 +0000</pubDate>
       <sparkle:version>1000153</sparkle:version>

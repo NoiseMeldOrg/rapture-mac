@@ -57,10 +57,13 @@ enum SetupFlow {
         return hasReadMessagesBefore && progress.status != .open
     }
 
-    /// The first note that arrived after the test step opened.
+    /// The first note that came from the iPhone after the test step opened.
+    /// A text file sorted in the notes folder or a waiting note that moved
+    /// over is saved too, but it says nothing about the phone.
     static func arrival(in events: [ActivityEvent], since start: Date) -> ActivityEvent? {
         events.last { event in
-            event.at >= start && [.filed, .meetingFiled, .queued].contains(event.kind) && event.source != .app
+            event.at >= start && [.filed, .meetingFiled, .queued].contains(event.kind)
+                && [.iMessage, .iPhoneApp].contains(event.source)
         }
     }
 

@@ -306,6 +306,10 @@ final class SetupFlowTests: XCTestCase {
         ]
         XCTAssertEqual(SetupFlow.arrival(in: events, since: start)?.summary, "first")
         XCTAssertNil(SetupFlow.arrival(in: Array(events.suffix(3)), since: start))
+        XCTAssertNil(SetupFlow.arrival(in: [event(.filed, .folder, 2, "an old text file in the folder")], since: start),
+                     "sorting a file that was there says nothing about the iPhone")
+        XCTAssertNil(SetupFlow.arrival(in: [event(.filed, .queue, 2, "a note that waited for its drive")], since: start))
+        XCTAssertEqual(SetupFlow.arrival(in: [event(.meetingFiled, .iPhoneApp, 2, "a meeting")], since: start)?.summary, "a meeting")
         XCTAssertEqual(SetupFlow.arrival(in: [event(.queued, .iMessage, 1, "waits")], since: start)?.summary, "waits",
                        "kept for a missing drive: it arrived")
     }

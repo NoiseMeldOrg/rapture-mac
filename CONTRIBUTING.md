@@ -21,6 +21,22 @@ All tests should pass.
 
 Every PR and push to `main` runs the full XCTest suite on a macOS GitHub Actions runner (`.github/workflows/ci.yml`). It builds the Debug configuration (which ad-hoc signs, so no certificates are needed) — signing and notarization stay a maintainer-only release concern. Keep the suite green; a red check blocks merge.
 
+### Pictures of every screen
+
+`UIPictureTests` draws the menu, setup, Settings, Activity and every alert from sample data, light and dark, without any macOS permission. It is skipped unless you give it a folder:
+
+```sh
+mkdir -p /tmp/sample-home/Documents
+TEST_RUNNER_RAPTURE_PICTURES_DIR=/tmp/rapture-pictures \
+TEST_RUNNER_CFFIXED_USER_HOME=/tmp/sample-home \
+xcodebuild -derivedDataPath /tmp/RaptureMacDerived -project RaptureMac/RaptureMac.xcodeproj \
+  -scheme RaptureMac -configuration Debug test -only-testing:RaptureMacTests/UIPictureTests
+```
+
+The sample home folder keeps your own vaults and synced folders out of the pictures. The alerts flash on screen for a moment; everything else is drawn in windows that are never shown. Add a picture when you add a screen or a state.
+
+**Words on screen** are plain on purpose; see the table in [CONTEXT.md](./CONTEXT.md). `MenuBarStatusTests` and `ProblemWordsTests` fail when a domain word such as "capture" or "relay" gets into the menu, an error or a notice.
+
 ### Running a local build interactively
 
 To exercise a Debug build by hand (e.g. to test the output-folder relocation flow), quit the installed app and open the Debug build by its full path:
@@ -41,7 +57,7 @@ pkill -x Rapture && open /Applications/Rapture.app
 
 **Why quit the installed app first**: both copies show the same menu-bar icon, and both read the same Messages database. If you give the Debug build Full Disk Access while the installed app runs, each copy would file the same message and send its own reply.
 
-**Data isolation (since v1.0.71)**: Debug builds use **separate data containers** — `~/Library/Application Support/Rapture for Mac (Debug)/` (its own `settings.json` / `state.json` / sidecar) and a `~/Documents/Rapture Notes (Debug)/` default — so a Debug build *never* reads, writes, or relocates the installed app's settings or notes. You no longer need to back anything up before a test that changes them, and a Debug build can run alongside the installed app safely. A "(Debug)" marker in the Settings window title and General tab confirms which build you're driving. (See `AppSupportDirectory`; this isolation is the root-cause fix from the 2026-06 data-safety hardening.)
+**Data isolation (since v1.0.71)**: Debug builds use **separate data containers** — `~/Library/Application Support/Rapture for Mac (Debug)/` (its own `settings.json` / `state.json` / sidecar) and a `~/Documents/Rapture Notes (Debug)/` default — so a Debug build *never* reads, writes, or relocates the installed app's settings or notes. You no longer need to back anything up before a test that changes them, and a Debug build can run alongside the installed app safely. A "(Debug)" marker in the Settings window title and a line at the end of Settings > Advanced confirm which build you're driving. (See `AppSupportDirectory`; this isolation is the root-cause fix from the 2026-06 data-safety hardening.)
 
 You'll also need:
 

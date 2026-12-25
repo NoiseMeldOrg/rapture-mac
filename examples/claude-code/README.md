@@ -77,4 +77,4 @@ Then type `process new notes` (or anything that fits). The `CLAUDE.md` in the fo
 
 ## Raw mode
 
-If you've flipped **Settings → Triage → Filing** to **"Raw text files, no triage"**, captures stay as `<ISO-timestamp>.txt` files at the folder root and are never converted. The included `CLAUDE.md` has a raw-mode section covering that case: Claude classifies each root `.txt` itself and moves it to `processed/YYYY-MM/` after acting — the pre-triage behavior of this example. Those instructions apply only in raw mode.
+If you've flipped **Settings > Advanced > Save notes as** to **"Plain text files, one after the other (.txt)"**, captures stay as `<ISO-timestamp>.txt` files at the folder root and are never converted. The included `CLAUDE.md` has a raw-mode section covering that case: Claude classifies each root `.txt` itself and moves it to `processed/YYYY-MM/` after acting — the pre-triage behavior of this example. Those instructions apply only in raw mode.

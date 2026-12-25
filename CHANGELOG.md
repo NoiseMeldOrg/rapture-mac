@@ -4,6 +4,33 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+Setup takes one window, Settings has four tabs in plain words, and the menu says in one sentence whether your notes are being saved.
+
+### Added
+
+- **One setup window for new users.** Five short steps: how you send notes, Full Disk Access with a picture of the switch to look for, where notes go with the best place already selected, a test that shows your note when it arrives, and where the app lives. Every step can be skipped or closed. The restart that Full Disk Access needs comes back on the next step. **Settings > General > Run Setup Again** opens it any time. If you already use Rapture, you don't see it unless you ask for it.
+- **"I only use the Rapture app on my iPhone."** Say so in setup, or turn off **Settings > Phone > Texts I send myself**. Rapture then never opens your Messages, needs no Full Disk Access and stops warning about it. If you turn it on again later, texts you sent yourself in between are saved then.
+- **Pick people from Contacts.** **Settings > Phone > Choose from Contacts…** adds someone whose texts are saved too, and shows them by name. It uses macOS's own picker, so Rapture never asks to see your contacts and gets only the number or address you click.
+
+### Changed
+
+- **The menu answers "is it working?"** The first line says whether notes are being saved. If not, it says why, with a button that fixes it. Under it are your last note, which opens with a click, and where your notes folder is. A problem that stops notes now comes before one that only blocks replies. **Check for Updates** moved to **Settings > General**, and Rapture still checks by itself.
+- **Settings has four tabs.** **General:** notes folder, opening at login, updates, setup. **Phone:** what is saved, replies, other people. **Extras:** better titles and sorting, links, reminders and appointments. **Advanced:** everything technical, which is all still there: file format, AI engine and key, video transcripts, backup warnings, SMS, AI assistants and file locations. Every setting keeps the value you gave it.
+- **Plain words everywhere.** The menu, Settings, Activity, alerts, errors and macOS permission questions no longer say capture, triage, relay, allowlist, destination or handoff. Each error says what happened and what comes next. Activity shows titles without the date in front, and "just now" instead of "in 0 seconds".
+- **The texts Rapture sends you.** A note that waits for a missing drive is answered with `✅ Saved for later` and the reason, and a failed one with `✗ Not saved yet` and the reason. Rapture still recognizes the old wording, so an old reply never becomes a note.
+
+### Fixed
+
+- **A new user's first sight of Rapture could be a macOS question about the Documents folder,** before the app had said anything. The folder is now made when you pick it, or when the first note needs it.
+- **"Can't read your Messages" could stay in the menu after it was fixed.** It now goes away as soon as Messages can be read.
+
+No new network use: the network check in PRIVACY.md still returns exactly the three documented files.
+
+### Internal
+
+- New settings `readMessages` (absent means on) and `allowedNames` (only for showing). `state.json` gains `setup`, and error records gain an optional `technical` text. Older files load unchanged.
+- `UIPictureTests` draws every screen from sample data when a folder is given (see CONTRIBUTING.md). A normal test run skips it.
+
 ## [1.0.153] - 2026-11-23: Facebook, Instagram, Threads and X posts are now read
 
 Built from commit `5a2c859`. SHA-256: `761389a509fd83bc821dc91c3b84ba855907af83dedc33585591271680bf8595`.

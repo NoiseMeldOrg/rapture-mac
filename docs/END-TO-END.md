@@ -29,14 +29,16 @@ it.
 [Releases](https://github.com/NoiseMeldOrg/rapture-mac/releases/latest) and drag
 it to Applications.
 
-**2. Grant Full Disk Access** when prompted. The app reads
-`~/Library/Messages/chat.db`, which is where Messages stores everything
-locally. macOS gates that behind FDA. Nothing works without it.
+**2. Go through the setup window.** Pick "I text myself with Siri", then grant
+Full Disk Access. The app reads `~/Library/Messages/chat.db`, which is where
+Messages stores everything locally. macOS gates that behind FDA. This path does
+not work without it.
 
 Click **Open System Settings**, find **Rapture** in the list, and turn it on.
 macOS may offer **Quit & Reopen**: click it. If it doesn't ask, click the
-**Reopen Rapture** button that appears in the app's window a few seconds later.
-The restart is required, because a running app never sees a new grant.
+**Reopen Rapture** button that appears in the setup window a few seconds later.
+The restart is required, because a running app never sees a new grant. Setup
+comes back on the next step, where you pick the notes folder.
 
 **3. Set up your iPhone.** On the phone, open Settings → Siri (on newer iOS,
 Apple Intelligence & Siri):
@@ -60,11 +62,11 @@ A Focus mode can silence the reply sound on the phone. The note still saves.
 Default titling is mechanical: the first words of the dictation, verbatim. The
 opt-in AI tier writes condensed titles instead.
 
-**6. Allow replies.** On this first capture, a Mac alert explains that Rapture
-replies in the Messages thread. Click **Continue**, then **OK** when macOS asks
-to let Rapture control Messages. From then on every capture gets a `✅ Saved`
-reply, so you get confirmation on the phone without looking at the Mac. (Click
-**Don't Send Replies** instead to switch replies off.)
+**6. Allow replies.** On this first capture, a Mac alert asks if Rapture should
+text you back. Click **Text Me Back**, then **OK** when macOS asks to let
+Rapture control Messages. From then on every capture gets a `✅ Saved` reply, so
+you get confirmation on the phone without looking at the Mac. (Click
+**No Replies** instead to switch replies off.)
 
 **If nothing lands**, open **Activity…** from the Rapture menu to see what
 happened, then work through the
@@ -122,8 +124,8 @@ network code for this. It reads a local folder and the operating system moves
 the bytes.
 
 **If notes are not arriving**, check that the Mac is awake and signed into the
-same iCloud account, and that Settings, General, iPhone App is on in the Mac
-app. It is on by default and is a no-op until the relay folder first appears.
+same iCloud account, and that Settings, Phone, "The Rapture app on my iPhone"
+is on in the Mac app. It is on by default and is a no-op until the relay folder first appears.
 The same section shows the relay status. If a note waits on iCloud for more
 than 10 minutes, the Mac menu says so; open the Rapture app on the iPhone while
 it is on Wi-Fi. More in the
@@ -205,8 +207,8 @@ Classification is deterministic by default. No AI, no network: bare links go to
 available, or your own Anthropic key. It is off by default, and the verbatim
 dictation is always preserved in the note either way.
 
-Prefer raw timestamped `.txt` instead? Settings, Triage, then switch Filing to
-"Raw text files, no triage". The same plain files the app wrote before triage
+Prefer raw timestamped `.txt` instead? Settings, Advanced, then set "Save notes
+as" to "Plain text files, one after the other (.txt)". The same plain files the app wrote before triage
 existed.
 
 ---

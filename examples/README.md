@@ -49,7 +49,7 @@ Raw `.txt` files no longer accumulate at the folder root. Any `.txt` dropped the
 
 ### Raw mode
 
-If you prefer the old contract — `.txt` files at the root, named `<ISO-timestamp>.txt`, never converted — flip **Settings → Triage → Filing** to **"Raw text files, no triage"**. Each example notes where its old root-`.txt` instructions still apply; they apply only in that mode.
+If you prefer the old contract — `.txt` files at the root, named `<ISO-timestamp>.txt`, never converted — flip **Settings > Advanced > Save notes as** to **"Plain text files, one after the other (.txt)"**. Each example notes where its old root-`.txt` instructions still apply; they apply only in that mode.
 
 ## Contributing a new example
 

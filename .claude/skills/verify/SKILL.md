@@ -26,7 +26,7 @@ Most changes do not need the launch. Use these first:
 
 - the unit tests;
 - the real source files compiled as a command-line tool (`xcrun swiftc -O -parse-as-library -swift-version 5 <the source files> main.swift -o tool`). This runs code that is switched off under XCTest, such as the real `Process` launchers, with no app bundle and no privacy prompts;
-- for a SwiftUI view, a temporary XCTest that hosts the view in an off-screen borderless `NSWindow` and writes PNG files with `bitmapImageRepForCachingDisplay` and `cacheDisplay(in:to:)`. Delete the test after you look at the pictures.
+- for a SwiftUI view, `UIPictureTests` (see CONTRIBUTING.md → "Pictures of every screen"). It hosts the views in off-screen borderless windows and writes PNG files. Add your screen or state to it.
 
 With the shell sandbox off, `log show --predicate 'subsystem == "noisemeld.RaptureMac"'` works, and `.notice` lines are kept. Both builds log under that subsystem name.
 
@@ -40,6 +40,14 @@ xcodebuild -derivedDataPath /tmp/RaptureMacDerived \
 open -n /tmp/RaptureMacDerived/Build/Products/Debug/Rapture.app   # -n + the full path launches THIS bundle
 ps -ax -o pid,comm | grep "Rapture.app/Contents/MacOS"          # both copies: /Applications and /private/tmp
 ```
+
+**Run it as a new user, in a home folder of its own.** With this line the Debug build reads and writes only the sample folder: no Messages database, no Documents prompt, no Debug container. Put `{"replyMode":"off"}` in the sample `settings.json` first, so nothing can reach the real Messages app.
+
+```sh
+open -n --env CFFIXED_USER_HOME=/tmp/sample-home /tmp/RaptureMacDerived/Build/Products/Debug/Rapture.app --args -SUEnableAutomaticChecks NO
+```
+
+A small SQLite file at `/tmp/sample-home/Library/Messages/chat.db` with the tables `MessagesSwitchTests` makes stands in for Messages. Making it appear looks to the app like Full Disk Access being turned on, and a new row in it is a text arriving. Keep a writer open on it (WAL), as Messages does. This walked the whole setup window live on 2026-12-25, with a restart in the middle.
 
 **Leave the installed app open.** The two builds are different apps to macOS, and they ran side by side in the 2026-11-16 test. The Debug build has no Full Disk Access, its own relay folder and its own notes folder, so it does not take the installed app's captures. Do not give the Debug build Full Disk Access while the installed app runs: both would file and answer the same message.
 
@@ -72,5 +80,5 @@ Drop `.txt` files at the destination root (or a `.txt`+`.m4a` pair in the relay 
 - **`log show`/`log stream` return nothing from the sandboxed shell.** Use `state.json`, output files, and `sample <pid>` stacks as evidence instead.
 - Don't pre-create files you expect the app to create; don't clean the debug notes folder — it's isolated scratch and prior artifacts are useful realism.
 - **Exec'ing the binary directly never starts the pipeline.** `pipeline.start()` fires from the menu-bar label's `.task`, which needs a proper LaunchServices launch — a directly-exec'd binary sits idle forever (looks like "nothing happens", no errors). To pass an env var (e.g. `RAPTURE_AI_FORCE_ENGINE=anthropic`), use `launchctl setenv KEY value` then `open …/Rapture.app`, and `launchctl unsetenv KEY` when done.
-- **Planting a keychain item with the `security` CLI blocks the app on an ACL dialog** (invisible in a headless session — the process hangs inside `SecItemCopyMatching`). Add `-A` (any-app access) when planting a test key for the debug service `noisemeld.RaptureMac.debug`. App-created items (Settings → Triage → Save) never prompt.
+- **Planting a keychain item with the `security` CLI blocks the app on an ACL dialog** (invisible in a headless session — the process hangs inside `SecItemCopyMatching`). Add `-A` (any-app access) when planting a test key for the debug service `noisemeld.RaptureMac.debug`. App-created items (Settings → Advanced → Save) never prompt.
 - **Don't relaunch the installed app while a test run is in flight.** When both builds shared a bundle ID (before 2026-11-15), the relaunch could abort the hosted test session partway ("TEST FAILED" with a fraction of the suite executed, zero failures). The IDs differ now, and nobody has checked whether this still happens. If you see it, re-run after the launch settles.

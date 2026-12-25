@@ -37,7 +37,7 @@ This means changing your folder in Rapture's Settings is picked up automatically
 
 ## Raw mode
 
-If you prefer the old contract — plain `<ISO-timestamp>.txt` files at the folder root, no conversion — flip Rapture's **Settings → Triage → Filing** to **"Raw text files, no triage"**. The skill's raw-mode section covers that case (classify each root `.txt` yourself, move to `processed/YYYY-MM/` when done). Those root-`.txt` instructions apply only in raw mode; in the default mode the app converts root `.txt` drops within seconds.
+If you prefer the old contract — plain `<ISO-timestamp>.txt` files at the folder root, no conversion — flip Rapture's **Settings > Advanced > Save notes as** to **"Plain text files, one after the other (.txt)"**. The skill's raw-mode section covers that case (classify each root `.txt` yourself, move to `processed/YYYY-MM/` when done). Those root-`.txt` instructions apply only in raw mode; in the default mode the app converts root `.txt` drops within seconds.
 
 ## Reply via iMessage instead
 

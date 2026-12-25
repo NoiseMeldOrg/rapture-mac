@@ -107,4 +107,4 @@ If there are more than 20 pending notes (the Mac slept for a long weekend, for e
 
 ## Raw mode (the old contract)
 
-If the user has flipped **Settings → Triage → Filing** to **"Raw text files, no triage"**, none of the above tree exists: captures are plain `.txt` files at the folder root named `<ISO-timestamp>.txt`, never converted, and classification is entirely your job. In that mode, classify each root `.txt` yourself (todo / journal / idea / link / other), take the equivalent action, and move the source to `processed/YYYY-MM/` so it isn't picked up again. These raw-mode instructions apply **only** in that mode.
+If the user has flipped **Settings > Advanced > Save notes as** to **"Plain text files, one after the other (.txt)"**, none of the above tree exists: captures are plain `.txt` files at the folder root named `<ISO-timestamp>.txt`, never converted, and classification is entirely your job. In that mode, classify each root `.txt` yourself (todo / journal / idea / link / other), take the equivalent action, and move the source to `processed/YYYY-MM/` so it isn't picked up again. These raw-mode instructions apply **only** in that mode.

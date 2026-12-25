@@ -58,7 +58,7 @@ When a Hermes cron job invokes this skill against the resolved `$NOTES_FOLDER`.
 
 ## Raw mode
 
-If the user has flipped Rapture's **Settings → Triage → Filing** to **"Raw text files, no triage"**, the triaged subfolders don't fill: captures are `<ISO-timestamp>.txt` files at the folder root, never converted. Only in that mode, fall back to the old contract: list root `*.txt`, classify each yourself, take the equivalent action, and move the source to `$NOTES_FOLDER/processed/YYYY-MM/<original-filename>`.
+If the user has flipped Rapture's **Settings > Advanced > Save notes as** to **"Plain text files, one after the other (.txt)"**, the triaged subfolders don't fill: captures are `<ISO-timestamp>.txt` files at the folder root, never converted. Only in that mode, fall back to the old contract: list root `*.txt`, classify each yourself, take the equivalent action, and move the source to `$NOTES_FOLDER/processed/YYYY-MM/<original-filename>`.
 
 ## Verification
 

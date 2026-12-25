@@ -4,7 +4,29 @@
 [![Release](https://img.shields.io/github/v/release/NoiseMeldOrg/rapture-mac?display_name=tag&sort=semver)](https://github.com/NoiseMeldOrg/rapture-mac/releases/latest)
 [![Network: opt-in only](https://img.shields.io/badge/network-opt--in%20only-success)](./PRIVACY.md)
 
-A tiny menu-bar companion to the [Rapture iOS](https://github.com/NoiseMeldOrg/rapture-ios) app. Files your voice captures as Markdown notes — titled, dated, and sorted into `Notes/` and `Links/` (plus `Tasks/`, `Ideas/`, and `Journal/` with the optional AI tier, and `Meetings/` for meetings recorded in the iPhone app) — in a folder of your choice, so voice-captured thoughts land where any AI assistant (Claude, ChatGPT, Gemini, a local Llama) can read them. Notes arrive two ways: Siri-dictated iMessages, and captures the Rapture iPhone app sends through your own iCloud. (Prefer raw timestamped `.txt` files? Flip **Settings → Triage** to raw mode.)
+Say something to your iPhone, and it shows up as a note on your Mac.
+
+## Get started
+
+You need an iPhone and a Mac with an Apple chip and macOS 14 or later, both signed in to the same Apple Account.
+
+1. **Get the app.** Download the newest `Rapture-….dmg` from the [Releases page](https://github.com/NoiseMeldOrg/rapture-mac/releases/latest). Open it and drag **Rapture** into **Applications**.
+2. **Open Rapture** from Applications. A window takes you through setup: how you will send notes, one Mac permission, where your notes go, and a test. You can skip any step and come back later.
+3. **Say it.** *"Hey Siri, text me: rent is due on the 5th."* This works even while your iPhone is locked. A moment later the note is on your Mac.
+
+After that, Rapture lives in the menu bar at the top of your screen. Click its icon to see whether it is working, open your last note, or open your notes folder. If something is wrong, the menu says what, with a button to fix it.
+
+**Siri texts someone else, or asks who you are?** On your iPhone, open **Settings > Siri > My Information** and choose your own contact card.
+
+**Do you use the Rapture app on your iPhone?** In the app, open **Settings > Destinations** and turn on **Rapture Mac**. If that is the only way you send notes, say so on the first setup step and Rapture won't ask to read your Messages.
+
+Something not working? See [Nothing happened?](#nothing-happened)
+
+**The rest of this page is for people who want the details:** how it works, what it can read, and how to connect other tools.
+
+## What it is
+
+A tiny menu-bar companion to the [Rapture iOS](https://github.com/NoiseMeldOrg/rapture-ios) app. Files your voice captures as Markdown notes — titled, dated, and sorted into `Notes/` and `Links/` (plus `Tasks/`, `Ideas/`, and `Journal/` with the optional AI tier, and `Meetings/` for meetings recorded in the iPhone app) — in a folder of your choice, so voice-captured thoughts land where any AI assistant (Claude, ChatGPT, Gemini, a local Llama) can read them. Notes arrive two ways: Siri-dictated iMessages, and captures the Rapture iPhone app sends through your own iCloud. (Prefer plain timestamped `.txt` files? Pick them in **Settings > Advanced > Save notes as**.)
 
 **Apache-2.0. Local by default — every network feature is opt-in (or opt-out) and listed in [PRIVACY.md](./PRIVACY.md). Vendor-neutral output: the folder is the only integration surface.**
 
@@ -33,34 +55,34 @@ Wiring Rapture into an agentic setup? [docs/END-TO-END.md](./docs/END-TO-END.md)
 3. Launch the app from `/Applications`. macOS asks once to confirm opening an app you downloaded — click **Open**. (The app is Developer ID-signed and notarized by Apple, so there's no warning to work around.)
 4. There's no Dock icon. Look for the Rapture glyph in the menu bar at the top of the screen.
 
-**Updating:** the app updates itself in place — it checks for new releases and prompts you to install (verified against an EdDSA signature and Apple's notarization first). Let it: an in-place update **keeps your permissions**. Manually drag-replacing the app bundle makes macOS forget its Full Disk Access grant, so you'd redo that permission step. Turn auto-check off in **Settings → About**, or update on demand via **Check for Updates…** in the menu. Update checks are the app's only network use unless you opt into BYO-key AI triage or link enrichment; see [PRIVACY.md](./PRIVACY.md).
+**Updating:** the app updates itself in place — it checks for new releases and prompts you to install (verified against an EdDSA signature and Apple's notarization first). Let it: an in-place update **keeps your permissions**. Manually drag-replacing the app bundle makes macOS forget its Full Disk Access grant, so you'd redo that permission step. Turn auto-check off, or click **Check Now**, in **Settings > General**. Update checks are the app's only network use unless you opt into BYO-key AI triage or link enrichment; see [PRIVACY.md](./PRIVACY.md).
 
 ### First-run walkthrough
 
-The app will guide you through two macOS permissions. Both are needed for iMessage capture; captures from the Rapture iPhone app work without either, so relayed notes file even while this walkthrough is still pending.
+One setup window walks a new user through everything. Each step can be skipped or closed, the menu offers to continue, and **Settings > General > Run Setup Again** starts it over. Notes from the Rapture iPhone app are saved even while setup is still open. If you used the app before this window existed, you never see it unless you ask for it.
 
-1. **Full Disk Access**: needed to read `~/Library/Messages/chat.db`. The app opens a window with an **Open System Settings** button that goes straight to the right pane. Find **Rapture** in the list and turn it on. (Not in the list? Click `+` and add Rapture from your Applications folder.) macOS may then offer **Quit & Reopen**. Click it. If macOS doesn't ask, a **Reopen Rapture** button appears in the app's window a few seconds after you open System Settings. Either way the app has to restart, because a running app never sees a new grant. You do this once: the built-in updater keeps the grant from then on.
-2. **Choose where notes go.** Once Full Disk Access is on, Rapture asks where your notes should go. It lists the Obsidian vaults it finds on your Mac and your synced folders (iCloud Drive, Dropbox, Google Drive, OneDrive). Pick one, pick any other folder, or keep the default (`~/Documents/Rapture Notes/`). If the place you pick already has your own files, Rapture offers to keep its folders together in one subfolder, **Rapture Inbox** by default, so they never mix with yours. Notes that arrive before you answer land in the default folder and move with the rest.
-3. **Set up your iPhone.** "Text me" only works when Siri knows who you are. Open **Settings → Siri** (on newer iOS, **Settings → Apple Intelligence & Siri**), tap **My Information**, and choose your own contact card. On the same screen, turn on **Allow Siri When Locked** so the flow works with the phone locked. One more thing: a Focus mode can silence the `✅ Saved` reply on your phone. The note still saves.
-4. **Send a test note.** Say to your iPhone: *"Hey Siri, text me this is a test."*
-5. Within about a second, a Markdown note appears under `Notes/` in the folder you chose.
-6. **Allow replies.** On that first capture, a Mac alert explains the `✅ Saved` replies. Click **Continue**, then click **OK** when macOS asks to let Rapture control Messages. (Rather not get replies? Click **Don't Send Replies** and the app switches reply mode to **Never reply**.)
-7. `✅ Saved` arrives in your Messages thread on the phone. That's the audible confirmation that the capture landed.
+1. **Welcome.** Pick how you will send notes: by texting yourself with Siri, or only with the Rapture app on your iPhone. The second choice turns off reading Messages, and the app then never asks for Full Disk Access.
+2. **Full Disk Access**: needed to read `~/Library/Messages/chat.db`. **Open System Settings** goes straight to the right page. Find **Rapture** in the list and turn it on. (Not in the list? Click `+` and add Rapture from your Applications folder.) macOS may then offer **Quit & Reopen**. Click it. If macOS doesn't ask, a **Reopen Rapture** button appears in the window a few seconds later. Either way the app has to restart, because a running app never sees a new grant. Setup comes back on the next step. You do this once: the built-in updater keeps the grant from then on.
+3. **Where your notes go.** The best place found on this Mac is already selected: an Obsidian vault if you have one, otherwise `~/Documents/Rapture Notes/`. Your synced folders (iCloud Drive, Dropbox, Google Drive, OneDrive) and any other folder are there too. In a place that has your own files, Rapture keeps to one folder of its own, **Rapture Inbox**, so they never mix. A note that arrives before you answer goes to `~/Documents/Rapture Notes/`, and Rapture asks before it moves it.
+4. **The test.** Say to your iPhone: *"Hey Siri, text me: Hey Rapture, it works."* Within about a second the note shows in the window. For "text me" to work, Siri must know who you are: on the iPhone, open **Settings > Siri** (**Apple Intelligence & Siri** on newer iOS), tap **My Information** and choose your own contact card. On the same screen, turn on **Allow Siri When Locked**.
+5. **Replies.** After that first text, a Mac alert asks if Rapture should text you back. Click **Text Me Back**, then **OK** when macOS asks to let Rapture control Messages, and each note is answered with `✅ Saved`. (Click **No Replies** and it stays quiet.) A Focus mode can silence the reply on your phone. The note still saves.
+6. **Done.** The last step shows the menu bar icon and the switch for opening Rapture when you log in. It is on by default, because notes are saved only while Rapture is open.
 
-That's the whole product. Rapture starts itself when you log in, so capture keeps running after a restart; turn that off with **Start Rapture when I log in** in **Settings → General**. Everything else (allowlist, reply modes, pause/resume) is in the menu-bar popover and the Settings window.
+Everything else is in the menu and in Settings: **General** (notes folder, login, updates, setup), **Phone** (what is saved, replies, other people), **Extras** (better titles, links, reminders and appointments) and **Advanced** (file format, AI engine and key, transcripts, backup warnings, green-bubble texts, AI assistants, file locations).
 
 ### Nothing happened?
 
 | What you see | What to do |
 |---|---|
-| No note after you texted yourself | Open **Activity…** from the menu to see whether the note filed, queued, or failed. If the menu shows a warning, start there. Rapture files only messages in your own thread and messages from senders on the **Allowlist** (phone numbers work in any format), and ignores everything else. If Siri sent the text to someone else, set **My Information** on the iPhone to your own contact card (step 3). |
-| Capture stopped after you reinstalled the app by hand | Dragging a new copy into Applications makes macOS forget the Full Disk Access grant. Choose **Show permissions help…** from the menu, turn Rapture back on, and reopen the app. In-app updates keep the grant. |
-| No `✅ Saved` reply | The menu shows **Automation access needed**. Choose **Show permissions help…** and turn on Messages under Rapture, or click **Never Reply** if you don't want replies. Also check the iPhone's Focus mode, which can silence the reply. |
-| Notes from the iPhone app don't arrive | Both devices need the same Apple account with iCloud Drive on, and the Mac needs to be awake. **Settings → General → iPhone App** shows the relay status. If a note waits on iCloud for more than 10 minutes, the menu says so: open the Rapture app on your iPhone while it's on Wi-Fi. |
+| No note after you texted yourself | Click the Rapture icon. If the menu shows a problem, use the button under it. Otherwise open **Activity…** to see whether the note was saved, is waiting, or failed. Rapture saves only texts in your own conversation and from people you added in **Settings > Phone** (phone numbers work in any format), and ignores everything else. If Siri sent the text to someone else, set **My Information** on the iPhone to your own contact card. |
+| Notes stopped after you reinstalled the app by hand | Dragging a new copy into Applications makes macOS forget Full Disk Access. The menu says **Rapture can't read your Messages**. Click **Fix This…**, turn Rapture back on, and reopen the app. In-app updates keep the permission. |
+| No `✅ Saved` reply | The menu says **Notes are being saved, but Rapture can't text you back**. Click **Fix This…** and turn on Messages under Rapture, or click **I Don't Want Replies**. Also check the iPhone's Focus mode, which can silence the reply. |
+| Notes from the iPhone app don't arrive | Both devices need the same Apple Account with iCloud Drive on, and the Mac needs to be awake. **Settings > Phone** shows whether it works. If a note is stuck in iCloud for more than 10 minutes, the menu says so: open the Rapture app on your iPhone while it's on Wi-Fi. |
 | `✅ Saved · 1 attachment missing` | The photo hadn't reached the Mac yet. Rapture keeps trying for about 30 minutes and adds it to the note when it arrives. |
-| A `✗` reply, or an error in the menu | The note couldn't be saved (often a full disk or an unwritable folder). Rapture retries every minute and sends the `✗` reply only once. After 24 hours of failing it saves the note's text to `~/Library/Application Support/Rapture for Mac/Failed captures/`, and the error says so. |
+| `✅ Saved for later` | Your notes folder is on a drive that isn't connected, or an earlier note goes first. The note is safe on this Mac and moves over by itself. |
+| A `✗ Not saved yet` reply, or an error in the menu | The note couldn't be saved (often a full disk or a folder that can't be written to). Rapture tries again every minute and sends the `✗` reply only once. After 24 hours it stops, saves the note's words to `~/Library/Application Support/Rapture for Mac/Failed captures/`, and says so. |
 
-When something is wrong, the menu-bar icon turns into a warning triangle and the menu shows the newest error with its age and a **Dismiss** button. The **Activity** window (menu → **Activity…**) lists every open error at the top, with a **Dismiss All** button.
+When something is wrong, the menu-bar icon turns into a warning triangle, and the menu says what happened, why, and what to do. The **Activity** window (menu → **Activity…**) lists every open problem at the top, with a **Dismiss All** button.
 
 ## Capture from the Rapture iPhone app
 
@@ -76,26 +98,26 @@ Worth knowing:
 
 - **No Full Disk Access needed** for this source. FDA is only for reading your Messages history.
 - **Note text arrives by default.** The audio recording rides along when you turn on the **Audio File** toggle in the iPhone app's Rapture Mac settings.
-- **No "Saved" reply** for these captures; there is no chat thread to reply into. The menu-bar today count is the arrival confirmation.
-- **The Mac-side toggle** lives in **Settings → General → iPhone App**, on by default. It's a no-op until the relay folder first appears.
+- **No "Saved" reply** for these captures; there is no chat thread to reply into. The menu's last note is the arrival confirmation.
+- **The Mac-side switch** is **Settings > Phone > The Rapture app on my iPhone**, on by default. It's a no-op until the relay folder first appears.
 - **One watching Mac per iCloud account.** Several Macs on the same account would race to file the same arrivals. Documented limitation, not supported in v1.
 
 ## Using your captures
 
 The folder is the entire integration surface. What you'll find there:
 
-- **One Markdown note per capture**, with a small YAML header (`captured`, `source`, `type`, `raw_media`). Prefer raw `.txt` files? Choose raw mode in **Settings → Triage**.
-- **Link details, if you want them.** Turn on **link enrichment** in **Settings → Triage** (off by default) and a captured YouTube, article, Facebook, Instagram, Threads or X link also gets its transcript, readable text or post text saved into `Links/Media/`, with the note renamed to the real title. Public posts only; a private post or a login page is skipped quietly.
+- **One Markdown note per capture**, with a small YAML header (`captured`, `source`, `type`, `raw_media`). Prefer plain `.txt` files? Pick them in **Settings > Advanced > Save notes as**.
+- **Link details, if you want them.** Turn on **Save the text of the links I send** in **Settings > Extras** (link enrichment, off by default) and a captured YouTube, article, Facebook, Instagram, Threads or X link also gets its transcript, readable text or post text saved into `Links/Media/`, with the note renamed to the real title. Public posts only; a private post or a login page is skipped quietly.
 - **Meetings** recorded in the Rapture iPhone app, in `Meetings/`, one note per meeting. When you make a summary on the iPhone, it replaces the note's text and renames the note. If you had edited the note first, your version is kept in the note's attachment folder as `Your edits before the summary.md`. Meetings skip AI triage and Reminders/Calendar handoff.
 
-To check what the app did, choose **Show Last Note** in the menu to reveal the newest note in Finder, or open **Activity…** for the full history: notes filed and where they came from, queued captures, failures and retries, missing attachments, reminders and events created, link details saved, and meetings filed or updated. That history stays on your Mac and never includes note text (see [PRIVACY.md](./PRIVACY.md)).
+To check what the app did, click the last note in the menu to open it (or the magnifying glass next to it to show it in Finder), or open **Activity…** for the full history: notes saved and where they came from, notes that are waiting, failures and retries, missing attachments, reminders and events created, link details saved, and meetings filed or updated. That history stays on your Mac and never includes note text (see [PRIVACY.md](./PRIVACY.md)).
 
-**Changing the folder.** **Settings → General → Change…** lists your Obsidian vaults by name (a vault on an unplugged drive shows as "drive not connected"), your synced folders, the default, and **Choose Another Folder…**. Before any notes move, Rapture shows how many will move, from where to where, and how many get a number added because a file with that name is already there. Then you choose **Move Them**, **Leave Them Behind** (switch folders and let Rapture forget the old notes), or **Cancel**. If you are still on the default folder and have a vault, the menu offers once to move there; dismiss it and it stays dismissed. If Rapture's folders ended up loose in the top of a vault, the menu offers to gather them into **Rapture Inbox**, moving only Rapture's own folders and never your notes.
+**Changing the folder.** **Settings > General > Change…** lists your Obsidian vaults by name (a vault on an unplugged drive shows as "drive not connected"), your synced folders, the default, and **Choose Another Folder…**. Before any notes move, Rapture shows how many will move, from where to where, and how many get a number added because a file with that name is already there. Then you choose **Move Them**, **Leave Them There** (switch folders and let Rapture forget the old notes), or **Cancel**. If you are still on the default folder and have a vault, the menu offers once to move there; dismiss it and it stays dismissed. If Rapture's folders ended up loose in the top of a vault, the menu offers to gather them into **Rapture Inbox**, moving only Rapture's own folders and never your notes.
 
 Two more things the folder can do:
 
-- **Live on an external drive** (an Obsidian vault on an SSD, say). While the drive is unplugged, new captures queue inside the app and the menu bar shows "Destination offline" with the number of queued captures. Plug it back in and they file automatically, in order, with their original capture times.
-- **Warn you when its git backup falls behind.** If the folder is a git repository backed up by something else (obsidian-git, a scheduled `git push`, hand-commits), turn on **"Warn me when the notes folder isn't backed up"** in **Settings → General**. The menu bar then flags uncommitted or unpushed work older than a day. Rapture only reads local git state. It never commits, pushes, or touches the network; the backing up stays with whatever tool you already use.
+- **Live on an external drive** (an Obsidian vault on an SSD, say). While the drive is unplugged, new captures queue inside the app and the menu says "Your notes drive isn't connected." with the number of notes that are waiting. Plug it back in and they file automatically, in order, with their original capture times.
+- **Warn you when its git backup falls behind.** If the folder is a git repository backed up by something else (obsidian-git, a scheduled `git push`, hand-commits), turn on **"Warn me when my notes aren't backed up"** in **Settings > Advanced**. The menu bar then flags uncommitted or unpushed work older than a day. Rapture only reads local git state. It never commits, pushes, or touches the network; the backing up stays with whatever tool you already use.
 
 Once notes are landing, you can:
 
@@ -133,7 +155,7 @@ Both should succeed. The DMG is Developer ID signed (team `P8PLTH44DF`) and Appl
 
 ## v1 scope
 
-- **Two capture sources, no server.** The iMessage source polls `~/Library/Messages/chat.db` once per second, decodes message text (including the binary `attributedBody` blob that iOS 16+ uses for Siri-dictated messages), filters to your self-chat plus a user-managed allowlist, writes one Markdown note per message (with attachments in a sibling folder), and replies via AppleScript through Messages.app. The relay source watches the synced iCloud relay folder and files whatever the Rapture iPhone app sent. The built-in triage engine also converts any `.txt` dropped at the folder root — including notes captured before triage existed. Classification is deterministic by default (no AI, no network): bare links file into `Links/`, everything else into `Notes/`. An optional **AI triage** toggle (off by default, **Settings → Triage**) refines voice notes into `Tasks/`, `Ideas/`, and `Journal/` with smart titles — using Apple Intelligence on-device when available, or your own Anthropic API key otherwise; the verbatim dictation is always kept in the note, and captures file instantly without AI whenever it's off or unavailable. A separate **link enrichment** toggle (also off by default) fetches YouTube transcripts, article text and the text of public Facebook, Instagram, Threads and X posts into `Links/Media/` and renames link notes to their real titles. It is best-effort, and the note is complete without it.
+- **Two capture sources, no server.** The iMessage source polls `~/Library/Messages/chat.db` once per second, decodes message text (including the binary `attributedBody` blob that iOS 16+ uses for Siri-dictated messages), filters to your self-chat plus a user-managed allowlist, writes one Markdown note per message (with attachments in a sibling folder), and replies via AppleScript through Messages.app. The relay source watches the synced iCloud relay folder and files whatever the Rapture iPhone app sent. The built-in triage engine also converts any `.txt` dropped at the folder root — including notes captured before triage existed. Classification is deterministic by default (no AI, no network): bare links file into `Links/`, everything else into `Notes/`. An optional **AI triage** toggle (**Settings > Extras > Give my notes better titles and sort them**, off by default) refines voice notes into `Tasks/`, `Ideas/`, and `Journal/` with smart titles — using Apple Intelligence on-device when available, or your own Anthropic API key otherwise; the verbatim dictation is always kept in the note, and captures file instantly without AI whenever it's off or unavailable. A separate **link enrichment** toggle (also off by default) fetches YouTube transcripts, article text and the text of public Facebook, Instagram, Threads and X posts into `Links/Media/` and renames link notes to their real titles. It is best-effort, and the note is complete without it.
 - **No cloud mode in v1.** A future v1.1 adds a Sendblue path via VPS relay. An on-Mac webhook listener would die whenever the Mac sleeps, so we won't ship one.
 
 ### Out of scope

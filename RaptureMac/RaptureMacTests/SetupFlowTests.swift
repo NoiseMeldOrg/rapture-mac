@@ -203,6 +203,56 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(atLaunch(app), .folder)
     }
 
+    /// Installed a recent version, sends notes only with the iPhone app, never
+    /// turned on Full Disk Access: the old folder question is still open.
+    func testAnIPhoneOnlyUserOfAnOlderVersionNeverSeesSetup() throws {
+        let saved = #""lastCaptureAt": "2026-12-24T10:00:00Z", "relayFiledRecords": [{"relayFilename": "2026-12-24T10-00-00Z Garden.txt", "filedAt": "2026-12-24T10:00:00Z"}]"#
+        let cases = [
+            ("notes", "file:///Users/anna/Garden%20Notes/", saved),
+            ("notes-in-default", AppSupportDirectory.defaultOutputFolder.absoluteString, saved),
+            ("picked-folder", "file:///Users/anna/Garden%20Notes/", #""todayCount": 0"#),
+        ]
+        for (name, folder, state) in cases {
+            let dir = support("iphone-user-\(name)")
+            try write("{\"chatDbWatermark\": 0, \"destinationChoicePending\": true, \(state)}", to: "state.json", in: dir)
+            try write("{\"outputFolder\": \"\(folder)\"}", to: "settings.json", in: dir)
+            let app = AppState(supportDirectory: dir)
+            for permission in [AppState.PermissionState.fullDiskAccessRequired, .ok] {
+                app.permissionState = permission
+                XCTAssertNil(atLaunch(app), name)
+            }
+            app.permissionState = .fullDiskAccessRequired
+            XCTAssertNotEqual(app.statusLine.kind, .setupUnfinished, "\(name): it is set up")
+            XCTAssertTrue(SetupFlow.opensPermissionWindow(
+                permission: .fullDiskAccessRequired, progress: app.state.state.setup, hasReadMessagesBefore: false),
+                "\(name): the window they know, with its iPhone-only button")
+
+            // Even if they run setup, their folder is there and chosen.
+            let offers = FolderOffer.offers(
+                current: app.settings.settings.outputFolder, standard: URL(fileURLWithPath: "/Users/anna/Documents/Rapture Notes"),
+                detected: [place("Vault", .obsidian)], answered: !app.state.state.destinationChoicePending)
+            XCTAssertEqual(FolderOffer.suggestion(in: offers)?.url, app.settings.settings.outputFolder, name)
+        }
+    }
+
+    func testAFolderInUseIsAlwaysListedAndChosen() {
+        let own = URL(fileURLWithPath: "/Users/anna/Garden Notes", isDirectory: true)
+        let offers = FolderOffer.offers(
+            current: own, standard: URL(fileURLWithPath: "/Users/anna/Documents/Rapture Notes"),
+            detected: [place("Vault", .obsidian)], answered: false)
+        XCTAssertEqual(offers.first?.url, own)
+        XCTAssertEqual(FolderOffer.suggestion(in: offers)?.kind, .current)
+    }
+
+    /// Notes from the iPhone app are saved while setup waits for Full Disk Access.
+    func testTheMenuDoesNotCallItUnfinishedOnceANoteWasSaved() {
+        let app = AppState(supportDirectory: support("saved-in-setup"))
+        app.permissionState = .fullDiskAccessRequired
+        app.state.recordSuccess()
+        XCTAssertEqual(app.statusLine.kind, .fullDiskAccessNeeded)
+        XCTAssertEqual(app.statusLine.fix, .continueSetup)
+    }
+
     func testAnUnknownStepFromANewerVersionLeavesTheRestOfTheFileAlone() throws {
         let json = #"{"chatDbWatermark": 77, "setup": {"step": "holograms", "status": "open"}, "todayCount": 4}"#
         let state = try JSONDecoder().decode(PersistedState.self, from: Data(json.utf8))

@@ -166,16 +166,31 @@ final class AppState {
         settleSetup()
     }
 
-    /// Two installs are not what `StateStore` took them for. One lost its
-    /// state.json but has settings: its user is not new and must not meet
-    /// setup. The other is a new install of a version before setup that never
-    /// got through its two first-run windows: setup now takes their place.
+    /// Setup is for people whose notes have never been saved. Two installs are
+    /// not what `StateStore` took them for. One lost its state.json but has
+    /// settings: its user is not new. The other comes from a version before
+    /// setup and still has that version's folder question open. If a note was
+    /// ever saved or a folder picked, it is someone who already uses the app,
+    /// often with the iPhone app alone and so never past the Full Disk Access
+    /// window: the question is settled and setup stays away. Otherwise they
+    /// never got started, and setup takes the place of the old windows.
     private func settleSetup() {
         if state.isFreshInstall, settings.settings.outputFolder != nil {
             state.update { $0.setup = nil; $0.destinationChoicePending = false }
         } else if state.state.setup == nil, state.state.destinationChoicePending {
-            state.update { $0.setup = SetupProgress(step: .fullDiskAccess, status: .open) }
+            let started = !alreadyUsed
+            state.update {
+                $0.setup = started ? SetupProgress(step: .fullDiskAccess, status: .open) : nil
+                $0.destinationChoicePending = started
+            }
         }
+    }
+
+    private var alreadyUsed: Bool {
+        let saved = state.state.lastCaptureAt != nil || !state.state.relayFiledRecords.isEmpty || !state.state.triagedRecords.isEmpty
+        let pickedAFolder = settings.settings.outputFolder != nil
+            && !DestinationNudge.isDefault(settings.settings.outputFolder, defaultFolder: AppSupportDirectory.defaultOutputFolder)
+        return saved || pickedAFolder
     }
 
     /// Records (or replaces) the error for `source`. Other sources' errors stay.

@@ -24,7 +24,9 @@ struct FolderOffer: Equatable, Identifiable, Sendable {
 
     /// - Parameter answered: the person already chose a place (or has been
     ///   using the app). Then that place comes first, so running setup again
-    ///   and clicking Continue never moves anyone's notes.
+    ///   and clicking Continue never moves anyone's notes. A folder that is
+    ///   not the app's own was picked by someone, so it comes first even when
+    ///   the question still looks open.
     static func offers(
         current: URL?,
         standard: URL,
@@ -32,7 +34,7 @@ struct FolderOffer: Equatable, Identifiable, Sendable {
         answered: Bool
     ) -> [FolderOffer] {
         var result: [FolderOffer] = []
-        if let current, answered {
+        if let current, answered || !DestinationNudge.isDefault(current, defaultFolder: standard) {
             result.append(FolderOffer(
                 kind: .current, title: "Keep \(current.lastPathComponent)",
                 detail: "Your notes go here now, \(FolderWords.place(of: current)).",

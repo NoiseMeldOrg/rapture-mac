@@ -62,7 +62,8 @@ enum MenuBarStatus {
 
         // Setup counts as unfinished only while something is missing. Someone
         // who runs it again on a working app is not told it isn't set up.
-        if let setup, setup.status != .finished, permission == .fullDiskAccessRequired, !hasReadMessagesBefore {
+        let unfinished = setup.map { $0.status != .finished } == true && !hasReadMessagesBefore
+        if unfinished, permission == .fullDiskAccessRequired, !hasSavedNotes {
             return Line(
                 kind: .setupUnfinished, primary: "Rapture isn't set up yet.",
                 detail: "Finish the last steps to start saving notes.",
@@ -78,7 +79,7 @@ enum MenuBarStatus {
             return Line(
                 kind: .fullDiskAccessNeeded, primary: "Rapture can't read your Messages.",
                 detail: "Notes you text yourself are not being saved. Turn on Full Disk Access to fix it.",
-                fix: .fullDiskAccess, iconName: warning)
+                fix: unfinished ? .continueSetup : .fullDiskAccess, iconName: warning)
         }
         // Milliseconds at launch. Nothing is known yet, so nothing is claimed.
         if permission == .unknown {

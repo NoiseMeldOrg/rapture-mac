@@ -127,7 +127,7 @@ final class MenuBarStatusTests: XCTestCase {
         func line(_ permission: AppState.PermissionState, _ status: SetupProgress.Status, before: Bool = false) -> MenuBarStatus.Line {
             MenuBarStatus.line(
                 permission: permission, automation: .ok, paused: false,
-                setup: SetupProgress(step: .welcome, status: status), hasReadMessagesBefore: before)
+                setup: SetupProgress(step: .welcome, status: status), hasReadMessagesBefore: before, hasSavedNotes: before)
         }
         for status in [SetupProgress.Status.open, .waitingForRestart, .closed] {
             XCTAssertEqual(line(.fullDiskAccessRequired, status).kind, .setupUnfinished)
@@ -147,7 +147,7 @@ final class MenuBarStatusTests: XCTestCase {
         }
         lines += [
             MenuBarStatus.line(permission: .fullDiskAccessRequired, automation: .ok, paused: false),
-            MenuBarStatus.line(permission: .fullDiskAccessRequired, automation: .ok, paused: false, setup: SetupProgress()),
+            MenuBarStatus.line(permission: .fullDiskAccessRequired, automation: .ok, paused: false, setup: SetupProgress(), hasSavedNotes: false),
             MenuBarStatus.line(permission: .ok, automation: .required, paused: false),
             MenuBarStatus.line(permission: .ok, automation: .ok, paused: true),
             MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 1),

@@ -23,6 +23,7 @@ Setup takes one window, Settings has four tabs in plain words, and the menu says
 ### Fixed
 
 - **An update could restart Rapture in the middle of a note.** It now finishes what it is saving first and tells you so. Texts and iPhone notes that arrive in between are saved right after the restart, once.
+- **An open update message held up your notes.** While "You're up to date" or an update error waited for a click, nothing was saved. Notes now go on behind it.
 - **The menu could say all was well while a note wasn't saved.** That happened when a second note went through after a failed one, when a note from the iPhone app got stuck in iCloud, or when iCloud Drive was off. The menu now says what is wrong until it is solved.
 - **A new user's first sight of Rapture could be a macOS question about the Documents folder,** before the app had said anything. The folder is now made when you pick it, or when the first note needs it.
 - **"Can't read your Messages" could stay in the menu after it was fixed.** It now goes away as soon as Messages can be read.

@@ -160,6 +160,8 @@ final class UIPictureTests: XCTestCase {
 
     // MARK: - Settings
 
+    /// The chosen tab has no name in these pictures: macOS draws the tabs into
+    /// the title bar, and a drawn window has none. In the app the name is there.
     func testSettings() async throws {
         for (tab, name) in [(SettingsTab.general, "general"), (.phone, "phone"), (.extras, "extras"), (.advanced, "advanced")] {
             for dark in [false, true] {

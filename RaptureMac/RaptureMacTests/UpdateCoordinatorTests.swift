@@ -263,6 +263,32 @@ final class UpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(mayGo, 1, "macOS is answered once")
     }
 
+    /// The real answer the app gives macOS. After `.terminateLater` macOS never
+    /// asks again, and the second Quit would be lost.
+    func testMacOSIsNotToldToWaitForAnAnswer() {
+        let before = AppDelegate.updates
+        defer { AppDelegate.updates = before }
+        AppDelegate.updates = updates
+        XCTAssertEqual(AppDelegate().applicationShouldTerminate(NSApp), .terminateNow)
+        updates.willInstallOnQuit("1.0.200")
+        work.begin(.transcript)
+        XCTAssertEqual(AppDelegate().applicationShouldTerminate(NSApp), .terminateCancel, "it stays, and quits by itself later")
+        XCTAssertEqual(AppDelegate().applicationShouldTerminate(NSApp), .terminateNow, "the second Quit")
+    }
+
+    func testAnUpdateThatIsDroppedDoesNotForgetThatThePersonQuit() async {
+        updates.willInstallOnQuit("1.0.200")
+        work.begin(.notes)
+        var mayGo = 0
+        _ = updates.holdQuit { mayGo += 1 }
+        updates.updateWasDropped()
+        updates.goBackToWork()
+        XCTAssertFalse(work.acceptsNewWork, "nothing new is started any more")
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual(mayGo, 1)
+    }
+
     func testAskingAgainBringsTheWindowBack() {
         work.begin(.notes)
         _ = updates.holdRestart {}

@@ -235,13 +235,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let updates = Self.updates, !Self.macIsShuttingDown else { return .terminateNow }
-        return updates.holdQuit { sender.reply(toApplicationShouldTerminate: true) } ? .terminateLater : .terminateNow
-    }
-
-    /// Quit in the menu. While the app already waits to quit, macOS may not ask
-    /// a second time, so this one goes straight through.
-    static func quit() {
-        if let updates, updates.isHoldingQuit { updates.quitNow() } else { NSApp.terminate(nil) }
+        // "Not now", and the app quits by itself when it may. Not
+        // `.terminateLater`: after that macOS ignores every further Quit, so
+        // the second one, which has to go through, would never arrive here.
+        return updates.holdQuit { sender.terminate(nil) } ? .terminateCancel : .terminateNow
     }
 
     /// Logging out, restarting and shutting down go ahead as they always did.

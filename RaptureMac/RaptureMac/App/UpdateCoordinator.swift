@@ -165,6 +165,8 @@ final class UpdateCoordinator {
 
     /// The update failed, was cancelled, or never came.
     func goBackToWork() {
+        // The person asked to quit; that still happens after the work in hand.
+        guard !isHoldingQuit else { return }
         attempt += 1
         guard phase != .idle || !work.acceptsNewWork else { return }
         phase = .idle
@@ -180,10 +182,10 @@ final class UpdateCoordinator {
 
     func updateWasDropped() { installsOnQuit = false }
 
-    /// Asked when the app is told to quit. Returns true when the quit has to
-    /// wait: an update installs right after it, and a note is in hand.
-    /// `ready` is then called when it may go. Only the first time: someone who
-    /// quits again means it.
+    /// Asked when the app is told to quit. Returns true when the app has to
+    /// stay for now: an update installs right after it, and a note is in hand.
+    /// `ready` is called when it may go, and has to tell the app to quit again.
+    /// Only the first Quit waits: someone who quits a second time means it.
     func holdQuit(until ready: @escaping () -> Void) -> Bool {
         guard installsOnQuit || phase != .idle, !work.isIdle, !quitsRegardless else { return false }
         guard heldQuit == nil else {
@@ -214,6 +216,7 @@ final class UpdateCoordinator {
     private func letGo() {
         guard let ready = heldQuit else { return }
         heldQuit = nil
+        quitsRegardless = true
         ready()
     }
 }

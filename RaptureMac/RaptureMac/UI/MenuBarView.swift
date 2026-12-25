@@ -300,7 +300,7 @@ struct MenuBarView: View {
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
 
-            Button(action: { AppDelegate.quit() }) {
+            Button(action: { NSApp.terminate(nil) }) {
                 rowLabel("Quit Rapture", symbol: "power")
             }
             .buttonStyle(.plain)

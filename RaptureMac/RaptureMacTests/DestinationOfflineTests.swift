@@ -137,6 +137,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(spool.count, 1)
         XCTAssertEqual(appState.state.state.chatDbWatermark, 7, "spool is durable — watermark advances")
         XCTAssertEqual(appState.state.state.todayCount, 1, "counts at capture time")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent.map(\.text), [Replier.spooledOffline])
 
         let item = try XCTUnwrap(spool.items().first)
@@ -193,6 +194,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(writer.calls, 1)
         XCTAssertEqual(spool.count, 1)
         XCTAssertNil(appState.lastError)
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent.map(\.text), [Replier.spooledOffline])
     }
 
@@ -211,6 +213,7 @@ final class DestinationOfflineTests: XCTestCase {
         XCTAssertEqual(spool.count, 0, "non-volume failures never spool")
         XCTAssertEqual(appState.lastError, "disk full")
         XCTAssertEqual(appState.state.state.chatDbWatermark, 0, "failed row replays")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent.map(\.text), ["✗ Not saved yet. disk full."])
     }
 

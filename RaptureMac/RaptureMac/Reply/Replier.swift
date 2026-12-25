@@ -10,17 +10,21 @@ final class Replier {
     private let notifications: NotificationDispatching
     private let stateStore: StateStore
     private let appState: AppState
-    private let prePromptHandler: @MainActor () -> Bool
+    private let prePromptHandler: @MainActor () async -> Bool
+    private let deniedHandler: @MainActor () async -> Void
 
     /// `prePromptHandler` returns `true` if the user acknowledged and we should proceed, `false` to abort.
-    /// In production this calls `AutomationPrompt.showPrePrompt()`; tests can inject a stub.
+    /// In production this calls `AutomationPrompt.showPrePrompt()`, and `deniedHandler` calls
+    /// `showDenied()`; tests can inject stubs. Both wait for a person, who may be away for
+    /// hours, so they are asked with `PatientAlert` and nothing else waits with them.
     init(
         sender: AppleScriptSending,
         echoGuard: EchoGuard,
         notifications: NotificationDispatching,
         stateStore: StateStore,
         appState: AppState,
-        prePromptHandler: (@MainActor () -> Bool)? = nil
+        prePromptHandler: (@MainActor () async -> Bool)? = nil,
+        deniedHandler: (@MainActor () async -> Void)? = nil
     ) {
         self.sender = sender
         self.echoGuard = echoGuard
@@ -28,7 +32,10 @@ final class Replier {
         self.stateStore = stateStore
         self.appState = appState
         self.prePromptHandler = prePromptHandler ?? { [weak appState] in
-            AutomationPrompt.showPrePrompt(settings: appState?.settings) == .proceed
+            await PatientAlert.answer { AutomationPrompt.showPrePrompt(settings: appState?.settings) == .proceed }
+        }
+        self.deniedHandler = deniedHandler ?? {
+            await PatientAlert.answer { AutomationPrompt.showDenied() }
         }
     }
 
@@ -178,10 +185,15 @@ final class Replier {
     nonisolated static let replyFailed = "Messages didn't send “✅ Saved”. Check that you can send a text from this Mac."
 
     private func sendChat(chatGuid: String, text: String) async {
+        // Read now: it may have changed while this reply was waiting its turn.
+        guard appState.settings.settings.replyMode != .off else { return }
+
         // One-shot pre-prompt before the very first send.
         if !stateStore.state.automationPrePromptShown {
+            // Not while an update waits. The question comes with the next note.
+            guard appState.work.acceptsNewWork else { return }
             appState.automationPermissionState = .prePromptPending
-            let proceed = prePromptHandler()
+            let proceed = await appState.work.setDown(.notes) { await prePromptHandler() }
             stateStore.update { $0.automationPrePromptShown = true }
             guard proceed else {
                 // "Don't Send Replies" switched reply mode to Never: that is a
@@ -193,6 +205,10 @@ final class Replier {
         }
 
         do {
+            // Texts are read while this one is on its way, so Rapture has to
+            // know its own reply before it can come back. Once more afterwards:
+            // sending can take longer than the guard remembers.
+            echoGuard.track(chatGuid: chatGuid, text: text)
             try await sender.send(text: text, toChatGuid: chatGuid)
             echoGuard.track(chatGuid: chatGuid, text: text)
             appState.automationPermissionState = .ok
@@ -202,9 +218,11 @@ final class Replier {
             if err.isPermissionDenied {
                 if appState.automationPermissionState != .required {
                     appState.automationPermissionState = .required
-                    AutomationPrompt.showDenied()
+                    appState.recordError(ProblemWords.repliesBlocked, source: .reply)
+                    await appState.work.setDown(.notes) { await deniedHandler() }
+                } else {
+                    appState.recordError(ProblemWords.repliesBlocked, source: .reply)
                 }
-                appState.recordError(ProblemWords.repliesBlocked, source: .reply)
             } else {
                 Self.log.error("Send failed: \(err.userFacingMessage, privacy: .public)")
                 appState.recordError(Self.replyFailed, source: .reply, technical: err.userFacingMessage)

@@ -140,6 +140,7 @@ final class HandoffSeamTests: XCTestCase {
         XCTAssertEqual(spy.calls.count, 1)
         XCTAssertEqual(spy.calls.first?.text, "remind me to water the plants")
         XCTAssertEqual(spy.calls.first?.capturedAt, e.dateUTC, "dates anchor to the capture's own timestamp")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent.first?.text, "✅ Saved · Reminder created", "the outcome suffixes the confirmation")
     }
 
@@ -155,6 +156,7 @@ final class HandoffSeamTests: XCTestCase {
         await processor.process(batch: [event(rowid: 43, text: "remind me to water the plants")])
 
         XCTAssertTrue(spy.calls.isEmpty, "the note isn't filed yet — the flush seam owns the handoff")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent.first?.text, Replier.spooledOffline)
     }
 

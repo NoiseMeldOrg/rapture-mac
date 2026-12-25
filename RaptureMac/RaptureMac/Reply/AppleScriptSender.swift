@@ -39,9 +39,9 @@ final class AppleScriptSender: AppleScriptSending {
 
     nonisolated static let osascriptPath = "/usr/bin/osascript"
 
-    /// A reply runs while captures wait (the capture lock is held), so a hung
-    /// Messages.app must not stall capture forever. Past this, osascript is
-    /// killed and the reply counts as failed; the note itself already filed.
+    /// A hung Messages.app must not hold up the replies behind this one, nor an
+    /// update, forever. Past this, osascript is killed and the reply counts as
+    /// failed; the note itself already filed.
     nonisolated static let timeout: TimeInterval = 20
 
     nonisolated func send(text: String, toChatGuid chatGuid: String) async throws {

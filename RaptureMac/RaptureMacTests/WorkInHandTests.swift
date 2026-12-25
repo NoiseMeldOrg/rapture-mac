@@ -108,6 +108,7 @@ final class WorkInHandTests: XCTestCase {
         let outcome = await running.value
         XCTAssertEqual(writer.started, [1], "no second note was started")
         XCTAssertEqual(outcome.successCount, 1)
+        await processor.repliesDone()
         XCTAssertTrue(before.work.isIdle)
         XCTAssertEqual(before.state.state.chatDbWatermark, 1, "the other three are still to come")
 

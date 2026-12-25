@@ -193,23 +193,62 @@ final class BatchProcessor {
         let outcome = await appState.captureGate.withLock {
             await processLocked(batch: batch)
         }
-        // Replies go out after the gate is released, in the order they were
-        // queued: a slow Messages.app (or the one-time permission prompt) must
-        // never hold up the relay, triage, or a relocation. Every note is
-        // already on disk by now.
-        let replies = pendingReplies
-        pendingReplies.removeAll()
-        for reply in replies {
-            await reply()
-        }
+        sendReplies()
         return outcome
     }
 
-    /// Replies queued while the capture gate is held; sent by `process(batch:)`.
-    private var pendingReplies: [@MainActor () async -> Void] = []
+    // MARK: - Replies
 
-    private func queueReply(_ reply: @escaping @MainActor () async -> Void) {
-        pendingReplies.append(reply)
+    /// One reply that waits for its turn. Every note is on disk by then.
+    private struct Reply {
+        enum About { case saved, notSaved, summary }
+        let about: About
+        let send: @MainActor () async -> Void
+    }
+    private var pendingReplies: [Reply] = []
+    private var replyLine: Task<Void, Never>?
+
+    private func queueReply(_ about: Reply.About, _ send: @escaping @MainActor () async -> Void) {
+        pendingReplies.append(Reply(about: about, send: send))
+    }
+
+    /// Replies go out in a line of their own, in order. Nothing waits for them:
+    /// not the next texts, not the iPhone app's notes, not a folder move.
+    /// Messages can be slow, and the first reply asks the person a question
+    /// that may stay on screen for hours. Until the line is empty it counts as
+    /// work in hand (see `WorkInHand.setDown` for the question).
+    private func sendReplies() {
+        guard replyLine == nil, !pendingReplies.isEmpty else { return }
+        appState.work.begin(.notes)
+        replyLine = Task {
+            while !pendingReplies.isEmpty {
+                await nextReply().send()
+            }
+            replyLine = nil
+            appState.work.end(.notes)
+        }
+    }
+
+    /// Notes saved while a question was on screen would be answered all at
+    /// once. From `backlogThreshold` on they get one summary instead, the same
+    /// as that many texts arriving together.
+    private func nextReply() -> Reply {
+        let notes = pendingReplies.filter { $0.about != .summary }
+        guard notes.count >= Self.backlogThreshold else { return pendingReplies.removeFirst() }
+        pendingReplies.removeAll { $0.about != .summary }
+        let saved = notes.count { $0.about == .saved }
+        return Reply(about: .summary) { [replier, appState, selfChatGuidProvider] in
+            let mode = appState.settings.settings.replyMode
+            guard mode != .off else { return }
+            await replier.sendCatchupSummary(
+                successCount: saved, failureCount: notes.count - saved,
+                selfChatGuid: selfChatGuidProvider(), replyMode: mode)
+        }
+    }
+
+    /// For tests: returns once every reply has gone out.
+    func repliesDone() async {
+        await replyLine?.value
     }
 
     private func processLocked(batch: [MessageEvent]) async -> BatchOutcome {
@@ -423,10 +462,12 @@ final class BatchProcessor {
                             ai: result.ai
                         )
                     }
-                    queueReply { [replier, handoffOutcome] in
-                        await replier.replyForWrite(
-                            captured: captured, result: result, settings: settings, handoff: handoffOutcome
-                        )
+                    if !captured.isCatchup {
+                        queueReply(.saved) { [replier, handoffOutcome] in
+                            await replier.replyForWrite(
+                                captured: captured, result: result, settings: settings, handoff: handoffOutcome
+                            )
+                        }
                     }
                 case .failure(let reason):
                     if destinationGuard.check(folder) == .volumeAbsent {
@@ -462,7 +503,7 @@ final class BatchProcessor {
         if isCatchup {
             let summary = outcome
             let selfChatGuid = selfChatGuidProvider()
-            queueReply { [replier] in
+            queueReply(.summary) { [replier] in
                 await replier.sendCatchupSummary(
                     successCount: summary.successCount,
                     failureCount: summary.failureCount,
@@ -507,11 +548,13 @@ final class BatchProcessor {
                 attachmentCount: captured.event.attachments.count,
                 sentAt: captured.event.dateUTC
             )
-            queueReply { [replier] in
-                await replier.replyForSpooled(
-                    captured: captured, settings: settings,
-                    destinationOffline: destinationOffline
-                )
+            if !captured.isCatchup {
+                queueReply(.saved) { [replier] in
+                    await replier.replyForSpooled(
+                        captured: captured, settings: settings,
+                        destinationOffline: destinationOffline
+                    )
+                }
             }
             return true
         } catch {
@@ -567,8 +610,8 @@ final class BatchProcessor {
                 .failed, source: .iMessage,
                 "\(Self.titleHint(captured.decodedText)) couldn't be saved. \(NoteWords.sentence(reason)) Rapture tries again every minute."
             )
-            if let result {
-                queueReply { [replier] in
+            if let result, !captured.isCatchup {
+                queueReply(.notSaved) { [replier] in
                     await replier.replyForWrite(captured: captured, result: result, settings: settings)
                 }
             }

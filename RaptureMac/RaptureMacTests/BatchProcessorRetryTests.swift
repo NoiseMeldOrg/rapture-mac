@@ -140,6 +140,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         clock.now += BatchProcessor.failureRetryBackoff
         _ = await processor.process(batch: batch)
         XCTAssertEqual(writer.writtenRowids, [5, 5], "retried after the backoff")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent, ["✗ Not saved yet. Disk full."], "the failure reply goes out once, not per attempt")
 
         writer.failing = false
@@ -148,6 +149,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         XCTAssertEqual(last.successCount, 1, "the note is filed, not lost")
         XCTAssertEqual(appState.state.state.chatDbWatermark, 5)
         XCTAssertNil(appState.lastError, "success clears the capture error")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent, ["✗ Not saved yet. Disk full.", "✅ Saved"])
         XCTAssertTrue(appState.activity.recent.first?.summary.contains("saved on a later try") == true)
     }
@@ -214,6 +216,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         let processor = makeProcessor(appState: appState, writer: writer, sender: sender, clock: Clock())
 
         _ = await processor.process(batch: [event(3, "photo of the whiteboard")])
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent, ["✅ Saved · 1 attachment missing"])
         XCTAssertTrue(appState.lastError?.contains("hasn't reached this Mac yet") == true)
 
@@ -295,6 +298,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         XCTAssertEqual(nextDay.successCount, 1, "a new note, not a replay")
         XCTAssertEqual(nextDay.droppedCount, 0)
         XCTAssertEqual(writer.writtenRowids, [5, 6])
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent, ["✅ Saved", "✅ Saved"])
         XCTAssertEqual(appState.state.state.chatDbWatermark, 6)
         XCTAssertEqual(appState.state.state.recentCaptureHashes.count, 2, "one entry for each note")
@@ -317,6 +321,7 @@ final class BatchProcessorRetryTests: XCTestCase {
         XCTAssertEqual(replay.droppedCount, 1)
         XCTAssertEqual(replay.successCount, 0)
         XCTAssertEqual(writer.writtenRowids, [5], "no second file")
+        await processor.repliesDone()
         XCTAssertEqual(sender.sent, ["✅ Saved"], "no second reply")
         XCTAssertEqual(appState.state.state.chatDbWatermark, 9, "the dropped row does not hold the watermark")
         XCTAssertEqual(appState.state.state.recentCaptureHashes.count, 1)

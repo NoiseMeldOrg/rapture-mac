@@ -7,7 +7,7 @@ import Sparkle
 /// The window goes away, and Rapture says itself what it is waiting for.
 ///
 /// The alerts "You're up to date" and "Update Error" are opened a little
-/// differently, see `openAlert`. Everything else is passed on unchanged.
+/// differently, see `PatientAlert`. Everything else is passed on unchanged.
 @MainActor
 final class OneClickUserDriver: NSObject, SPUUserDriver {
     private let windows: SPUStandardUserDriver
@@ -21,21 +21,12 @@ final class OneClickUserDriver: NSObject, SPUUserDriver {
         reply(.install)
     }
 
-    /// Sparkle calls from inside the main queue, and its alerts wait there for
-    /// a click. Until then nothing else on the main queue runs, so no note was
-    /// saved while such an alert was open, for hours if nobody was at the Mac.
-    /// Opened from the run loop instead, the main queue goes on behind it.
-    private func openAlert(_ open: @escaping @MainActor () -> Void) {
-        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated(open) }
-        CFRunLoopWakeUp(CFRunLoopGetMain())
-    }
-
     func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        openAlert { [windows] in windows.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement) }
+        PatientAlert.open { [windows] in windows.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement) }
     }
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        openAlert { [windows] in windows.showUpdaterError(error, acknowledgement: acknowledgement) }
+        PatientAlert.open { [windows] in windows.showUpdaterError(error, acknowledgement: acknowledgement) }
     }
 
     // MARK: - Passed on

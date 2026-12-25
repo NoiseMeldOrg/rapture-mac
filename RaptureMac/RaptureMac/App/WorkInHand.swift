@@ -38,6 +38,15 @@ final class WorkInHand {
         return try await body()
     }
 
+    /// A question on screen is not work: an update must not wait for its
+    /// answer. Work that asks one is set down until then.
+    func setDown<T>(_ kind: Kind, while asking: () async -> T) async -> T {
+        let isHeld = counts[kind] != nil
+        if isHeld { end(kind) }
+        defer { if isHeld { begin(kind) } }
+        return await asking()
+    }
+
     func begin(_ kind: Kind) {
         counts[kind, default: 0] += 1
     }

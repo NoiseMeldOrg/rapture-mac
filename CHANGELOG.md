@@ -4,7 +4,15 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
-Setup takes one window, Settings has four tabs in plain words, and the menu says in one sentence whether your notes are being saved.
+**Is it working?** The menu now answers in one sentence: your notes are being saved, or what is wrong and how to fix it.
+
+**Updates are easy.** Rapture looks for a new version when it starts. If one comes out later, you only see a dot on the icon. From the next update on, it finishes saving your notes before it restarts.
+
+**Settings are simpler.** Four tabs in plain words. Everything you set stays as it was.
+
+**Only use the iPhone app?** Turn off Settings > Phone > Texts I send myself, and Rapture stops asking for Full Disk Access.
+
+**Save texts from other people** by picking them from Contacts.
 
 ### Added
 
@@ -22,7 +30,9 @@ Setup takes one window, Settings has four tabs in plain words, and the menu says
 
 ### Fixed
 
-- **An update could restart Rapture in the middle of a note.** It now finishes what it is saving first and tells you so. Texts and iPhone notes that arrive in between are saved right after the restart, once.
+- **An update could restart Rapture in the middle of a note.** From the next update on, Rapture finishes what it is saving first and tells you so. Texts and iPhone notes that arrive in between are saved right after the restart, once. If it takes long, you can quit.
+- **A note from the iPhone that iCloud had not delivered could freeze Rapture,** menu included. Rapture now asks iCloud for it and goes on with the other notes. After ten minutes the menu tells you that it hasn't arrived.
+- **A question on screen held up your notes.** While "Should Rapture text you back?" waited for a click, nothing was saved. Notes now go on behind it, and behind "Your Mac is blocking Rapture's replies" too.
 - **An open update message held up your notes.** While "You're up to date" or an update error waited for a click, nothing was saved. Notes now go on behind it.
 - **The menu could say all was well while a note wasn't saved.** That happened when a second note went through after a failed one, when a note from the iPhone app got stuck in iCloud, or when iCloud Drive was off. The menu now says what is wrong until it is solved.
 - **A new user's first sight of Rapture could be a macOS question about the Documents folder,** before the app had said anything. The folder is now made when you pick it, or when the first note needs it.
@@ -34,7 +44,8 @@ No new network use besides that: the network check in PRIVACY.md still returns e
 
 ### Internal
 
-- `WorkInHand` counts what must be finished before a restart, `UpdateCoordinator` holds the update rules without Sparkle, and `state.json` gains `pendingLinkJobs`. The appcast entry now carries the release notes (`Scripts/release_notes_html.py`). Feed address, public key, bundle id and signing are unchanged.
+- `CloudFiles` knows a file that is in iCloud only by its `SF_DATALESS` flag. No file in the iCloud relay or the notes folder is read on the main thread any more. A notes folder with files in the cloud only is not moved until they are on this Mac.
+- `WorkInHand` counts what must be finished before a restart, `UpdateCoordinator` holds the update rules without Sparkle, and `state.json` gains `pendingLinkJobs`. The appcast entry now carries the text above the first heading of the release's section (`Scripts/release_notes_html.py`). Feed address, public key, bundle id and signing are unchanged.
 - New settings `readMessages` (absent means on) and `allowedNames` (only for showing). `state.json` gains `setup`, and error records gain an optional `technical` text. Older files load unchanged.
 - `UIPictureTests` draws every screen from sample data when a folder is given (see CONTRIBUTING.md). A normal test run skips it.
 
@@ -61,9 +72,7 @@ One fix to the duplicate guard for iMessage notes. 964 tests.
 
 - **A note with the same words as an older note was dropped.** The duplicate guard for iMessage notes remembered the words of each note for 90 days. A new note with the same words filed nothing and got no reply, for example "Test" one day after "Test". The guard now also compares the send time. iCloud delivers a copy with the send time of the first note, so a copy is still dropped. A note that you send again later has a new send time, so the app saves it and replies. The same words sent two times inside one minute still file one time. Each dropped copy now writes one line to the system log.
 
-Rapture now asks for its update file at each start as well as once a day, at the same address, and sends nothing about you.
-
-No new network use besides that: the network check in PRIVACY.md still returns exactly the three documented files.
+No new network use: the network check in PRIVACY.md still returns exactly the three documented files.
 
 ## [1.0.147] - 2026-11-17: AI triage no longer makes reminders you did not ask for
 
@@ -77,9 +86,7 @@ One fix to AI triage. 953 tests.
 
 Reminders that the app made before this version stay in your Reminders app. The app does not remove them.
 
-Rapture now asks for its update file at each start as well as once a day, at the same address, and sends nothing about you.
-
-No new network use besides that: the network check in PRIVACY.md still returns exactly the three documented files.
+No new network use: the network check in PRIVACY.md still returns exactly the three documented files.
 
 ### Internal
 
@@ -101,9 +108,7 @@ The folder that auto-transcribe runs in is now a setting, not a path in the app.
 
 If you used auto-transcribe before this version, choose your pipeline folder once in **Settings → Triage → Link Enrichment**. The app does not carry the old path over.
 
-Rapture now asks for its update file at each start as well as once a day, at the same address, and sends nothing about you.
-
-No new network use besides that: the network check in PRIVACY.md still returns exactly the three documented files.
+No new network use: the network check in PRIVACY.md still returns exactly the three documented files.
 
 ### Internal
 
@@ -134,9 +139,7 @@ Destination onboarding, all three parts: vault-aware folder picking, a first-run
 - **A nudge off the default folder.** If you are still on the default folder and have a vault, the menu offers once to move there. Dismissing it is permanent; **Settings → General** keeps a quiet line about it.
 - **Gather loose folders out of a vault.** If your notes folder is a vault's top level and Rapture's folders sit loose among your own, the menu offers to gather them into **Rapture Inbox**. It moves only folders whose every note is a Rapture note, never your own files, and offers nothing if a folder mixes the two. The app's records keep pointing at the right notes afterwards.
 
-Rapture now asks for its update file at each start as well as once a day, at the same address, and sends nothing about you.
-
-No new network use besides that: the network check in PRIVACY.md still returns exactly the three documented files.
+No new network use: the network check in PRIVACY.md still returns exactly the three documented files.
 
 ## [1.0.131] - 2026-09-29: Choose Claude Sonnet 5.5 for AI sorting
 

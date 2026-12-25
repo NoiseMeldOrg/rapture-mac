@@ -4,9 +4,11 @@
 Usage:
   release_notes_html.py CHANGELOG.md [version]     (default: Unreleased)
 
-Prints a small HTML fragment for the appcast item's <description>. Keeps the
-opening paragraph and the Added, Changed and Fixed lists; leaves out Internal
-notes, the build line and the network-check line, which are not for this reader.
+Prints a small HTML fragment for the appcast item's <description>: the text above
+the section's first heading. That is what every user reads in the window, so keep
+it short and lead with what matters to most of them. A section with nothing there
+falls back to its Added, Changed and Fixed lists, without Internal notes, the
+build line and the network-check line, which are not for this reader.
 """
 import html
 import re
@@ -63,12 +65,16 @@ def render(body: str) -> str:
     return "\n".join(out)
 
 
+def whats_new(body: str) -> str:
+    return render(re.split(r"^### ", body, maxsplit=1, flags=re.M)[0]) or render(body)
+
+
 def main() -> int:
     if len(sys.argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         return 2
     version = sys.argv[2] if len(sys.argv) == 3 else "Unreleased"
-    fragment = render(section(open(sys.argv[1], encoding="utf-8").read(), version))
+    fragment = whats_new(section(open(sys.argv[1], encoding="utf-8").read(), version))
     if not fragment:
         print(f"error: nothing to say for [{version}]", file=sys.stderr)
         return 1

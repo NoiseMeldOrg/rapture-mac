@@ -1,6 +1,6 @@
 {
-  "displayName": "Generic CLI",
-  "description": "A pure shell script that pipes each new triaged Markdown note in your Rapture notes folder through whatever LLM CLI you set. Works with anything that reads stdin and writes to stdout.",
+  "displayName": "Any command-line AI",
+  "description": "A shell script that gives each new note to the AI command you choose. Works with any command that reads standard input.",
   "docs": [
     { "label": "README", "file": "README.md" },
     { "label": "Script", "file": "process-notes.sh" }

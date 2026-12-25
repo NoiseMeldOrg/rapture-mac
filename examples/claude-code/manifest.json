@@ -1,6 +1,6 @@
 {
   "displayName": "Claude Code",
-  "description": "Act on Rapture's triaged Markdown notes inside a Claude Code session. Fires opportunistically the next time you open Claude — no daemon, no per-message cost.",
+  "description": "Claude Code reads your new notes the next time you open it and offers to act on them. Nothing runs in the background.",
   "docs": [
     { "label": "Overview", "file": "README.md" },
     { "label": "Action rules", "file": "CLAUDE.md" }
@@ -8,8 +8,8 @@
   "installs": [
     {
       "id": "claude-hook",
-      "name": "SessionStart hook",
-      "description": "Fires when you next open Claude Code. Reports recent .md notes across the triaged subfolders (Notes, Links, Tasks, Ideas, Journal) and offers to act on them per CLAUDE.md. Composes with your normal Claude usage.",
+      "name": "Look at new notes when Claude Code opens",
+      "description": "A SessionStart hook. It lists recent notes from Notes, Links, Tasks, Ideas and Journal, and follows the rules in your CLAUDE.md.",
       "install": "Scripts/install-claude-hook.sh",
       "uninstall": "Scripts/uninstall-claude-hook.sh",
       "statusKey": "hook",

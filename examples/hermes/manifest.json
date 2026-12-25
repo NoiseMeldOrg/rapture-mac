@@ -1,6 +1,6 @@
 {
   "displayName": "Hermes Agent",
-  "description": "Act on Rapture's triaged Markdown notes via Hermes' skill system on a cron schedule, with summaries delivered to Telegram (or Signal, Discord, Slack, WhatsApp). Independent of Claude Code.",
+  "description": "Hermes reads your notes on a schedule and sends you a summary in Telegram, Signal, Discord, Slack or WhatsApp.",
   "docs": [
     { "label": "README", "file": "README.md" },
     { "label": "Skill", "file": "SKILL.md" }

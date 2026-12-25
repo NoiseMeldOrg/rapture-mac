@@ -1,6 +1,6 @@
 {
   "displayName": "OpenClaw",
-  "description": "Act on Rapture's triaged Markdown notes via OpenClaw's skill system on a cron schedule, with summaries delivered to Telegram (or Discord, Signal, Slack). Independent of Claude Code; Rapture still owns the iMessage capture layer.",
+  "description": "OpenClaw reads your notes on a schedule and sends you a summary in Telegram, Discord, Signal or Slack.",
   "docs": [
     { "label": "README", "file": "README.md" },
     { "label": "Skill", "file": "SKILL.md" }

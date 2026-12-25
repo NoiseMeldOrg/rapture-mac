@@ -22,7 +22,7 @@ struct UpdatesSection: View {
                 Spacer()
                 if updater.isConfigured {
                     Button("Check Now") { updater.checkForUpdates() }
-                        .disabled(!updater.canCheckForUpdates)
+                        .disabled(!updater.canCheckForUpdates || updater.updates.phase != .idle)
                 }
             }
         }

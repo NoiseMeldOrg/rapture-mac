@@ -252,6 +252,41 @@ final class UIPictureTests: XCTestCase {
             dress(SetupView(testStartedAt: Date().addingTimeInterval(-10)), s), size: SetupView.size, name: "setup-4-test-it-works")
     }
 
+    // MARK: - Updates
+
+    /// A version is ready; `waiting` is after Install, with a note in hand.
+    private func updateSample(waiting: Bool) throws -> Sample {
+        let s = try sample()
+        s.updater.updates.checksAutomatically = { true }
+        s.updater.updates.found("1.0.999", secondsAfterStart: nil)
+        if waiting {
+            s.app.work.begin(.notes)
+            XCTAssertTrue(s.updater.updates.holdRestart(until: {}))
+        }
+        return s
+    }
+
+    func testUpdates() async throws {
+        for dark in [false, true] {
+            let end = dark ? "-dark" : ""
+            // The icon as it is, and with the mark, large enough to judge.
+            let bar = HStack(spacing: 28) {
+                Image("MenuBarIcon")
+                Image(nsImage: UpdateMark.icon)
+            }
+            .foregroundStyle(.primary)
+            .padding(12)
+            try await UIPicture.save(bar, size: CGSize(width: 110, height: 44), name: "update-1-icon-and-mark" + end, dark: dark)
+            try await menu("update-2-menu-ready" + end, dark: dark, updateSample(waiting: false))
+            try await menu("update-3-menu-waiting" + end, dark: dark, updateSample(waiting: true))
+
+            // A warning about notes comes before the update.
+            let warned = try updateSample(waiting: false)
+            warned.app.permissionState = .fullDiskAccessRequired
+            try await menu("update-4-menu-warning-first" + end, dark: dark, warned)
+        }
+    }
+
     // MARK: - Windows and alerts
 
     func testWindows() async throws {

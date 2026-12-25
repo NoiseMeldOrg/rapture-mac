@@ -77,7 +77,7 @@ final class EnrichmentSeamTests: XCTestCase {
         let capturedAt = Date(timeIntervalSince1970: 1_780_000_000)
         let appState = AppState(supportDirectory: support)
         appState.settings.update { $0.outputFolder = output }
-        let spool = SpoolStore(stateStore: appState.state)
+        let spool = SpoolStore(directory: root.appendingPathComponent("Spool", isDirectory: true), stateStore: appState.state)
         let item = try await spool.add(text: youtubeURL, capturedAt: capturedAt, source: .raptureMac)
         let result = await SpoolFlusher().file(item, to: output, mode: .full)
         XCTAssertEqual(result.link?.type, .youtubeLink)

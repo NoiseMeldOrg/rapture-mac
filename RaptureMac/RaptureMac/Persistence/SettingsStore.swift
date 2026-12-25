@@ -28,14 +28,17 @@ final class SettingsStore {
 
     func ensureDefaultOutputFolder() {
         guard settings.outputFolder == nil else { return }
-        let defaultFolder = AppSupportDirectory.defaultOutputFolder
+        // A test's store keeps everything in its own directory: no folder in
+        // Documents (macOS would ask), no sidecar in the app's container.
+        let defaultFolder = directory?.appendingPathComponent("Rapture Notes", isDirectory: true)
+            ?? AppSupportDirectory.defaultOutputFolder
         do {
             try FileManager.default.createDirectory(at: defaultFolder, withIntermediateDirectories: true)
         } catch {
             Self.log.error("Failed to create default output folder: \(error.localizedDescription, privacy: .public)")
         }
         update { $0.outputFolder = defaultFolder }
-        OutputFolderSidecar.write(defaultFolder)
+        if directory == nil { OutputFolderSidecar.write(defaultFolder) }
         // Opt-in only, and a no-op unless the freshly created folder is empty + CLAUDE.md-less.
         if settings.seedScaffold {
             OutputFolderScaffold.seedIfEligible(folder: defaultFolder)

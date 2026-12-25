@@ -7,7 +7,7 @@ enum ChatDB {
             .appendingPathComponent("Library/Messages/chat.db", isDirectory: false)
     }
 
-    static func open() throws -> DatabasePool {
+    static func open(at url: URL = ChatDB.url) throws -> DatabasePool {
         var config = Configuration()
         config.readonly = true
         config.label = "chat.db"

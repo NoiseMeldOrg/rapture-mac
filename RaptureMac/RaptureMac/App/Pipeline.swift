@@ -29,7 +29,7 @@ final class Pipeline {
     private lazy var triageLedger = TriageLedger(stateStore: appState.state)
     private lazy var meetingLedger = MeetingLedger(stateStore: appState.state)
     private lazy var attachmentRetrier = AttachmentRetrier(appState: appState)
-    private lazy var spoolStore = SpoolStore(stateStore: appState.state)
+    private lazy var spoolStore = SpoolStore(directory: appState.isolatedSpoolDirectory, stateStore: appState.state)
     private lazy var spoolFiledLedger = SpoolFiledLedger(stateStore: appState.state)
     private lazy var handoffLedger = HandoffLedger(stateStore: appState.state)
     // One shared manager across all four filing seams, so the one-shot
@@ -88,8 +88,12 @@ final class Pipeline {
     /// longer current and does nothing.
     private var messagesRun = 0
 
-    init(appState: AppState) {
+    /// The Messages database. Only tests pass another one.
+    private let messagesDatabase: URL
+
+    init(appState: AppState, messagesDatabase: URL = ChatDB.url) {
         self.appState = appState
+        self.messagesDatabase = messagesDatabase
     }
 
     func start() async {
@@ -120,6 +124,13 @@ final class Pipeline {
         // Transcript dispatch drain loop; no FDA, no networking of its own
         // (spawns the user's local claude CLI at most).
         transcriptDispatch.start()
+        await applyMessagesSetting()
+    }
+
+    /// The Messages part alone, on the test's own database.
+    func startMessagesForTests() async {
+        guard messagesDatabase != ChatDB.url else { return }
+        started = true
         await applyMessagesSetting()
     }
 
@@ -300,7 +311,7 @@ final class Pipeline {
 
     private func attemptStart(run: Int) async {
         do {
-            let pool = try ChatDB.open()
+            let pool = try ChatDB.open(at: messagesDatabase)
             try await Self.smokeTest(pool: pool)
             await beginCapture(with: pool, run: run)
         } catch {
@@ -322,7 +333,7 @@ final class Pipeline {
                 try? await Task.sleep(for: .seconds(Self.fdaRetryInterval))
                 guard let self, !Task.isCancelled else { return }
                 do {
-                    let pool = try ChatDB.open()
+                    let pool = try ChatDB.open(at: messagesDatabase)
                     try await Self.smokeTest(pool: pool)
                     await self.beginCapture(with: pool, run: run)
                     return
@@ -393,7 +404,7 @@ final class Pipeline {
                 await MainActor.run { appState.state.state.chatDbWatermark }
             },
             onHealth: { [weak self] error in
-                await MainActor.run {
+                await MainActor.run { [weak self] in
                     guard self?.messagesRun == run else { return }
                     guard let error else {
                         appState.clearError(source: .messagesDatabase)

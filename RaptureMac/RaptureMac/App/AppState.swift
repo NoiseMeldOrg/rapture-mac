@@ -130,6 +130,11 @@ final class AppState {
         return try AppSupportDirectory.url()
     }
 
+    /// Where a test's waiting notes go; nil = the app-support container.
+    var isolatedSpoolDirectory: URL? {
+        supportDirectory?.appendingPathComponent(SpoolStore.spoolDirectoryName, isDirectory: true)
+    }
+
     /// Volume-absence classifier used before relocations. Injectable for tests.
     private let destinationGuard: DestinationGuard
 

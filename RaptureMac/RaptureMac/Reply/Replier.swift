@@ -10,10 +10,11 @@ final class Replier {
     private let notifications: NotificationDispatching
     private let stateStore: StateStore
     private let appState: AppState
-    private let prePromptHandler: @MainActor () async -> Bool
+    private let prePromptHandler: @MainActor () async -> Bool?
     private let deniedHandler: @MainActor () async -> Void
 
-    /// `prePromptHandler` returns `true` if the user acknowledged and we should proceed, `false` to abort.
+    /// `prePromptHandler` returns `true` if the user acknowledged and we should proceed, `false` to abort,
+    /// and nil when the question went away without an answer.
     /// In production this calls `AutomationPrompt.showPrePrompt()`, and `deniedHandler` calls
     /// `showDenied()`; tests can inject stubs. Both wait for a person, who may be away for
     /// hours, so they are asked with `PatientAlert` and nothing else waits with them.
@@ -23,7 +24,7 @@ final class Replier {
         notifications: NotificationDispatching,
         stateStore: StateStore,
         appState: AppState,
-        prePromptHandler: (@MainActor () async -> Bool)? = nil,
+        prePromptHandler: (@MainActor () async -> Bool?)? = nil,
         deniedHandler: (@MainActor () async -> Void)? = nil
     ) {
         self.sender = sender
@@ -32,10 +33,14 @@ final class Replier {
         self.stateStore = stateStore
         self.appState = appState
         self.prePromptHandler = prePromptHandler ?? { [weak appState] in
-            await PatientAlert.answer { AutomationPrompt.showPrePrompt(settings: appState?.settings) == .proceed }
+            switch await PatientAlert.answer(to: { AutomationPrompt.showPrePrompt(settings: appState?.settings) }) {
+            case .proceed: return true
+            case .noReplies: return false
+            case .notAnswered: return nil
+            }
         }
         self.deniedHandler = deniedHandler ?? {
-            await PatientAlert.answer { AutomationPrompt.showDenied() }
+            await PatientAlert.answer(to: { AutomationPrompt.showDenied() })
         }
     }
 
@@ -193,7 +198,11 @@ final class Replier {
             // Not while an update waits. The question comes with the next note.
             guard appState.work.acceptsNewWork else { return }
             appState.automationPermissionState = .prePromptPending
-            let proceed = await appState.work.setDown(.notes) { await prePromptHandler() }
+            guard let proceed = await appState.work.setDown(.notes, while: { await prePromptHandler() }) else {
+                // Asked again with the next note.
+                appState.automationPermissionState = .unknown
+                return
+            }
             stateStore.update { $0.automationPrePromptShown = true }
             guard proceed else {
                 // "Don't Send Replies" switched reply mode to Never: that is a
@@ -219,7 +228,11 @@ final class Replier {
                 if appState.automationPermissionState != .required {
                     appState.automationPermissionState = .required
                     appState.recordError(ProblemWords.repliesBlocked, source: .reply)
-                    await appState.work.setDown(.notes) { await deniedHandler() }
+                    // The menu says it as well. An open alert would keep a
+                    // waiting update from restarting the app.
+                    if appState.work.acceptsNewWork {
+                        await appState.work.setDown(.notes) { await deniedHandler() }
+                    }
                 } else {
                     appState.recordError(ProblemWords.repliesBlocked, source: .reply)
                 }

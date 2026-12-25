@@ -9,6 +9,9 @@ enum AutomationPrompt {
         case proceed
         /// The user doesn't want replies: reply mode is switched to Never.
         case noReplies
+        /// The question went away without a click, as when the app quits. That
+        /// is not a yes: no text may go out.
+        case notAnswered
     }
 
     @discardableResult
@@ -26,11 +29,15 @@ enum AutomationPrompt {
         alert.addButton(withTitle: "No Replies")
 
         let response = alert.runModal()
-        if response == .alertSecondButtonReturn {
+        switch response {
+        case .alertFirstButtonReturn:
+            return .proceed
+        case .alertSecondButtonReturn:
             settings?.update { $0.replyMode = .off }
             return .noReplies
+        default:
+            return .notAnswered
         }
-        return .proceed
     }
 
     static func showDenied() {

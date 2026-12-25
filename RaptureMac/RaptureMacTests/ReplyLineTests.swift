@@ -40,12 +40,12 @@ final class ReplyLineTests: XCTestCase {
     /// Someone who is not at the Mac until `clicks` is called.
     private final class Person {
         private(set) var questions = 0
-        private var waiting: CheckedContinuation<Bool, Never>?
-        func isAsked() async -> Bool {
+        private var waiting: CheckedContinuation<Bool?, Never>?
+        func isAsked() async -> Bool? {
             questions += 1
             return await withCheckedContinuation { waiting = $0 }
         }
-        func clicks(_ yes: Bool) { waiting?.resume(returning: yes); waiting = nil }
+        func clicks(_ yes: Bool?) { waiting?.resume(returning: yes); waiting = nil }
     }
 
     private struct Writer: FileWriting {
@@ -122,6 +122,25 @@ final class ReplyLineTests: XCTestCase {
         XCTAssertEqual(app.automationPermissionState, .unknown, "a choice, not a problem")
     }
 
+    /// Quitting closes an open question without a click. That is not a yes.
+    func testAQuestionThatGoesAwayWithoutAClickSendsNothing() async {
+        let processor = texts()
+        await processor.process(batch: [text(1)])
+        await settle()
+        person.clicks(nil)
+        await processor.repliesDone()
+        XCTAssertEqual(messages.sent, [])
+        XCTAssertFalse(app.state.state.automationPrePromptShown)
+        XCTAssertEqual(app.settings.settings.replyMode, .all, "nobody said no either")
+
+        await processor.process(batch: [text(2)])
+        await settle()
+        XCTAssertEqual(person.questions, 2, "asked again with the next note")
+        person.clicks(true)
+        await processor.repliesDone()
+        XCTAssertEqual(messages.sent, ["✅ Saved"])
+    }
+
     func testTheQuestionDoesNotComeWhileAnUpdateWaits() async {
         let processor = texts()
         let running = Task { await app.work.during(.notes) { await processor.process(batch: [text(1)]) } }
@@ -152,6 +171,18 @@ final class ReplyLineTests: XCTestCase {
         person.clicks(true)
         await processor.repliesDone()
         XCTAssertEqual(person.questions, 1, "said once, not for every note")
+    }
+
+    func testThatDoesNotComeWhileAnUpdateWaits() async {
+        app.state.update { $0.automationPrePromptShown = true }
+        messages.isBlocked = true
+        messages.whileSending = { [app] _ in app!.work.stopTakingWork() }
+        let processor = texts()
+        await processor.process(batch: [text(1)])
+        await processor.repliesDone()
+        XCTAssertEqual(person.questions, 0, "it would keep the app from restarting")
+        XCTAssertEqual(app.automationPermissionState, .required, "the menu still says it")
+        XCTAssertTrue(app.work.isIdle)
     }
 
     // MARK: - Its own reply

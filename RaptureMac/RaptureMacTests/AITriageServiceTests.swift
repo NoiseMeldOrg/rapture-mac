@@ -140,7 +140,7 @@ final class AITriageServiceTests: XCTestCase {
         guard case .unavailable(let reason) = appState.aiEngineStatus else {
             return XCTFail("expected unavailable status")
         }
-        XCTAssertTrue(reason.contains("no Claude key"))
+        XCTAssertTrue(reason.hasSuffix("."), "a whole sentence: \(reason)")
     }
 
     // MARK: - Timeout

@@ -92,6 +92,13 @@ final class MenuBarStatusTests: XCTestCase {
         XCTAssertEqual(line.fix, .allowReplies)
     }
 
+    func testSomeoneWithoutTheMessagesPartHearsNothingAboutReplies() {
+        let line = MenuBarStatus.line(
+            permission: .notNeeded, automation: .required, paused: false,
+            errors: [error(.reply, ProblemWords.repliesBlocked)])
+        XCTAssertEqual(line.kind, .capturing)
+    }
+
     func testAnOlderErrorThatStopsNotesBeatsANewerOneThatDoesNot() {
         let line = MenuBarStatus.line(
             permission: .ok, automation: .ok, paused: false,
@@ -162,7 +169,7 @@ final class MenuBarStatusTests: XCTestCase {
             PlainWords.check(line.primary)
             PlainWords.check(line.detail ?? "")
             // Nothing on this Mac to click for these: the way out is a drive or the iPhone.
-            if line.kind != .destinationOffline, line.kind != .iPhoneNotesStuck {
+            if line.kind != .destinationOffline, line.primary != "A note from your iPhone hasn't arrived." {
                 XCTAssertNotNil(line.fix, "\(line.primary) needs a way out")
             }
         }

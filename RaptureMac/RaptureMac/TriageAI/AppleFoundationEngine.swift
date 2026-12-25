@@ -74,9 +74,9 @@ final class AppleFoundationEngine: AITriageEngine {
         case .deviceNotEligible:
             return "This Mac doesn't support Apple Intelligence"
         case .appleIntelligenceNotEnabled:
-            return "Apple Intelligence is turned off in System Settings"
+            return AIWords.appleIntelligenceOff
         case .modelNotReady:
-            return "The Apple Intelligence model is still downloading"
+            return "Apple Intelligence is still downloading. Try again later."
         @unknown default:
             return "Apple Intelligence isn't available right now"
         }

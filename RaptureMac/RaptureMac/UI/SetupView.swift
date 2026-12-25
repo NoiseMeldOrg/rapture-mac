@@ -196,7 +196,7 @@ struct SetupWelcomeStep: View {
     private var help: String {
         appState.settings.settings.readMessages
             ? "“Hey Siri, text me…” works even while your iPhone is locked. Notes from the Rapture app work too."
-            : "Rapture won't read your Messages. You can turn that on later in Settings."
+            : "Sending notes to your Mac needs the one-time unlock in the iPhone app. Texting yourself is free. Rapture won't read your Messages."
     }
 
     private func scene(_ symbol: String, _ title: String, _ detail: String) -> some View {
@@ -241,7 +241,7 @@ struct SetupFullDiskAccessStep: View {
             VStack(alignment: .leading, spacing: 20) {
                 WindowTitle(
                     "Let Rapture read your Messages",
-                    "A text to yourself also arrives in Messages on this Mac. To save it as a note, Rapture needs a Mac permission called Full Disk Access. It uses it only to read Messages."
+                    "A text to yourself also arrives in Messages on this Mac. To save it as a note, Rapture needs a Mac permission called Full Disk Access. Rapture uses it only to read Messages."
                 )
                 FullDiskAccessGuide(openedSettings: $openedSettings, offersReopen: $offersReopen)
             }

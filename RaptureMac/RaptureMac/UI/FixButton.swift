@@ -38,6 +38,8 @@ struct FixButton: View {
             open("activity")
         case .reopenApp:
             AppRelauncher.relaunch()
+        case .iCloudSettings:
+            NSWorkspace.shared.open(SystemSettingsPage.appleAccount)
         }
     }
 
@@ -73,5 +75,7 @@ enum NoteOpener {
 enum SystemSettingsPage {
     static let fullDiskAccess = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
     static let automation = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!
+    static let appleAccount = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
+    static let appleIntelligence = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!
     static let loginItems = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!
 }

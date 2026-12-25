@@ -14,6 +14,7 @@ enum Fix: Equatable, Sendable {
     case advancedSettings
     case activity
     case reopenApp
+    case iCloudSettings
 
     var label: String {
         switch self {
@@ -26,6 +27,7 @@ enum Fix: Equatable, Sendable {
         case .phoneSettings, .advancedSettings: return "Open Settings…"
         case .activity: return "See What Happened…"
         case .reopenApp: return "Reopen Rapture"
+        case .iCloudSettings: return "Open System Settings"
         }
     }
 }
@@ -45,6 +47,13 @@ struct ProblemWords: Equatable, Sendable {
 
     nonisolated static func stoppedTrying(_ message: String) -> Bool {
         message.hasPrefix(stoppedTrying) || message.hasPrefix(legacyStoppedTrying)
+    }
+
+    nonisolated static let repliesBlocked = "Your Mac is blocking the “✅ Saved” replies."
+
+    /// Also as 1.0.153 and older stored it.
+    nonisolated static func repliesBlocked(_ message: String) -> Bool {
+        message == repliesBlocked || message == "Automation permission needed for Messages"
     }
 
     init(title: String, detail: String, fix: Fix?) {
@@ -81,12 +90,18 @@ struct ProblemWords: Equatable, Sendable {
             title = "Your note is saved, but a photo or file is missing."
             detail = reason
             fix = .activity
+        case .reply where Self.repliesBlocked(error.message):
+            // The permission state is only known once a reply is tried; after
+            // a restart this error is all there is.
+            title = "Notes are being saved, but Rapture can't text you back."
+            detail = reason
+            fix = .allowReplies
         case .reply:
             title = "Your note is saved, but the reply didn't go out."
             detail = reason
             fix = .openMessages
         case .folder:
-            title = "Your notes folder needs a look."
+            title = "Your notes couldn't be moved."
             detail = reason
             fix = .chooseFolder
         case .messagesDatabase:

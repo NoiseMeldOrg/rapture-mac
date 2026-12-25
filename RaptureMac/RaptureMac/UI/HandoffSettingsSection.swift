@@ -30,7 +30,7 @@ struct HandoffSettingsSection: View {
 
             SettingToggle(
                 "Put appointments in my calendar",
-                help: "When a note says a day and a time. Each one is an hour long.",
+                help: "When a note names a day and a time, Rapture adds it to your calendar for one hour.",
                 isOn: toggleBinding(for: .event, keyPath: \.calendarHandoffEnabled)
             )
             if appState.settings.settings.calendarHandoffEnabled {

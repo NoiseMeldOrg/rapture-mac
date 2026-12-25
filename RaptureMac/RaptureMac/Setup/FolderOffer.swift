@@ -45,7 +45,7 @@ struct FolderOffer: Equatable, Identifiable, Sendable {
             result.append(FolderOffer(
                 kind: .vault, title: vault.name,
                 detail: vault.reachable
-                    ? "Your Obsidian vault. Rapture keeps to its own folder inside it."
+                    ? "Your Obsidian vault. Rapture makes a folder in it called \(Containment.defaultContainerName) and saves only there."
                     : "Your Obsidian vault. Connect its drive to use it.",
                 url: vault.path, available: vault.reachable))
         }
@@ -60,8 +60,8 @@ struct FolderOffer: Equatable, Identifiable, Sendable {
             result.append(FolderOffer(
                 kind: .synced, title: root.name,
                 detail: root.source == .iCloudDrive
-                    ? "Read your notes on your iPhone too, in the Files app."
-                    : "Your notes sync with the rest of your \(root.name).",
+                    ? "Rapture makes a folder in it called \(Containment.defaultContainerName). You can read your notes on your iPhone too, in the Files app."
+                    : "Rapture makes a folder in it called \(Containment.defaultContainerName). Your notes sync with the rest of your \(root.name).",
                 url: root.path, available: root.reachable))
         }
         var seen = Set<String>()

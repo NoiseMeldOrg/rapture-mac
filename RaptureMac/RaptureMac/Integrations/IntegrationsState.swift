@@ -63,6 +63,8 @@ final class IntegrationsState {
     /// seconds. Safe to call repeatedly — replaces any existing polling task.
     func startPolling(interval: TimeInterval = 5.0) {
         stopPolling()
+        // The script looks at the real home folder, whatever a test set up.
+        guard !ProcessInfo.processInfo.isRunningXCTests else { return }
         let statusURL = scriptsRoot.appendingPathComponent("status.sh")
         let runner = self.runner
         pollTask = Task { [weak self] in

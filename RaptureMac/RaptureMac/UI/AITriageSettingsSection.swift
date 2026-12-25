@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Settings → Extras → better titles and sorting: the one AI switch (off by
@@ -12,7 +13,7 @@ struct AITriageSettingsSection: View {
         Section("Titles and sorting") {
             SettingToggle(
                 "Give my notes better titles and sort them",
-                help: "Into Tasks, Ideas and Journal. Your own words stay in the note.",
+                help: "Sorts them into Tasks, Ideas and Journal. Your own words stay in the note.",
                 isOn: toggleBinding)
             // With plain text files the switch does nothing, so its state
             // would only confuse. The line above the sections says why.
@@ -23,8 +24,13 @@ struct AITriageSettingsSection: View {
                 if let error = AIWords.problem(appState.aiLastError, status: appState.aiEngineStatus) {
                     SettingStatus(tone: .problem, text: error)
                 }
-                if case .unavailable = appState.aiEngineStatus {
-                    Button("Use Claude Instead…") { appState.settingsTab = .advanced }
+                if case .unavailable(let reason) = appState.aiEngineStatus {
+                    HStack {
+                        if reason.contains(AIWords.appleIntelligenceOff) {
+                            Button("Open System Settings") { NSWorkspace.shared.open(SystemSettingsPage.appleIntelligence) }
+                        }
+                        Button("Use Claude Instead…") { appState.settingsTab = .advanced }
+                    }
                 }
             }
         }
@@ -56,6 +62,9 @@ struct AITriageSettingsSection: View {
 
 /// The AI's state in one line, the same in Extras and Advanced.
 enum AIWords {
+    nonisolated static let appleIntelligenceOff =
+        "Apple Intelligence is turned off. Turn it on in System Settings > Apple Intelligence & Siri."
+
     static func status(_ status: AIEngineStatus) -> (tone: SettingStatus.Tone, text: String)? {
         switch status {
         case .off:

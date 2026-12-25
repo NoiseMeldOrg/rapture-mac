@@ -204,7 +204,7 @@ final class Replier {
                     appState.automationPermissionState = .required
                     AutomationPrompt.showDenied()
                 }
-                appState.recordError("Your Mac is blocking the “✅ Saved” replies.", source: .reply)
+                appState.recordError(ProblemWords.repliesBlocked, source: .reply)
             } else {
                 Self.log.error("Send failed: \(err.userFacingMessage, privacy: .public)")
                 appState.recordError(Self.replyFailed, source: .reply, technical: err.userFacingMessage)

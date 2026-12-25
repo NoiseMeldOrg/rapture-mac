@@ -34,7 +34,7 @@ final class AIEngineResolverTests: XCTestCase {
         )
         guard case .none(let reason) = resolution else { return XCTFail("expected .none") }
         XCTAssertTrue(reason.contains("This Mac doesn't support Apple Intelligence"))
-        XCTAssertTrue(reason.contains("no Claude key is saved"))
+        XCTAssertFalse(reason.contains("key"), "one problem, one thing to do")
     }
 
     func testRejectedKeyBlocksAnthropic() {

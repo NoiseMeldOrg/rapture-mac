@@ -63,6 +63,17 @@ final class OldSettingsFilesTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data("{}".utf8)), Settings())
     }
 
+    func testADamagedMessagesSwitchDoesNotResetTheFile() throws {
+        for damaged in [#""yes""#, "7", "[]", "null"] {
+            let json = #"{"allowedHandles":["a@b.co"],"replyMode":"off","paused":true,"readMessages":"# + damaged + "}"
+            let s = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+            XCTAssertTrue(s.readMessages, damaged)
+            XCTAssertEqual(s.allowedHandles, ["a@b.co"], damaged)
+            XCTAssertEqual(s.replyMode, .off, damaged)
+            XCTAssertTrue(s.paused, damaged)
+        }
+    }
+
     func testDamagedNamesDoNotResetTheFile() throws {
         let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"allowedHandles":["a@b.co"],"allowedNames":[1,2]}"#.utf8))
         XCTAssertEqual(s.allowedHandles, ["a@b.co"])

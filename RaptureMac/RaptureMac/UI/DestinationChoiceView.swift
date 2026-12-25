@@ -71,6 +71,7 @@ struct DestinationChoiceView: View {
             Text(offer.detail)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, 6)
         .accessibilityElement(children: .combine)

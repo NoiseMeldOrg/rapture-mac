@@ -17,7 +17,7 @@ enum DestinationPrompts {
         field.stringValue = suggestedName
         alert.accessoryView = field
         alert.addButton(withTitle: "Make the Folder")
-        alert.addButton(withTitle: "Mix Them In")
+        alert.addButton(withTitle: "Save Them Here Anyway")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         switch alert.runModal() {

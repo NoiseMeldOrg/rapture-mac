@@ -76,9 +76,13 @@ final class MessagesSwitchTests: XCTestCase {
         try await wait { savedNotes(app).count == 1 }
         XCTAssertEqual(savedNotes(app), ["One"])
 
+        app.automationPermissionState = .required
+        app.recordError(ProblemWords.repliesBlocked, source: .reply)
         app.settings.update { $0.readMessages = false }
         await pipeline.applyMessagesSetting()
         XCTAssertEqual(app.permissionState, .notNeeded)
+        XCTAssertEqual(app.automationPermissionState, .unknown, "no replies, nothing to allow")
+        XCTAssertTrue(app.errors.isEmpty)
         send("two")
         try await Task.sleep(for: .milliseconds(2_500))
         XCTAssertEqual(savedNotes(app), ["One"], "off reads nothing")

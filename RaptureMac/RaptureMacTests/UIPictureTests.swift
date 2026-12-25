@@ -124,8 +124,20 @@ final class UIPictureTests: XCTestCase {
         try await menu("menu-7-save-error", s)
 
         s = try sample()
+        s.app.relayStatus = .waitingForDownload(count: 1)
         s.app.relayWaitingSince = Date().addingTimeInterval(-15 * 60)
         try await menu("menu-8-iphone-note-stuck", s)
+
+        s = try sample()
+        s.app.settings.update { $0.readMessages = false }
+        s.app.permissionState = .notNeeded
+        s.app.state.update { $0.relayFiledRecords = [RelayFiledEntry(relayFilename: "a.txt", filedAt: Date())] }
+        s.app.relayStatus = .waitingForFolder
+        try await menu("menu-8-icloud-off", s)
+
+        s = try sample()
+        s.app.permissionState = .unknown
+        try await menu("menu-0-starting", s)
 
         s = try sample()
         s.app.settings.update { $0.vaultBackupWarningsEnabled = true }
@@ -173,7 +185,7 @@ final class UIPictureTests: XCTestCase {
         on.app.backupHealth = .atRisk(since: Date().addingTimeInterval(-3 * 86_400), uncommitted: 27, unpushed: 2)
         try await UIPicture.save(dress(SettingsAdvancedView(), on), size: CGSize(width: 600, height: 1500), name: "settings-advanced-full")
 
-        let noAI = try sample(aiProblem: "Apple Intelligence is turned off in System Settings")
+        let noAI = try sample(aiProblem: AIWords.appleIntelligenceOff)
         noAI.app.settings.update { $0.aiTriageEnabled = true }
         try await UIPicture.save(dress(SettingsTriageView(), noAI), size: CGSize(width: 600, height: 560), name: "settings-extras-not-available")
         noAI.app.settings.update { $0.triageMode = .raw }
@@ -185,6 +197,11 @@ final class UIPictureTests: XCTestCase {
         trouble.app.relayStatus = .waitingForDownload(count: 2)
         trouble.app.relayWaitingSince = Date().addingTimeInterval(-15 * 60)
         try await UIPicture.save(dress(SettingsPhoneView(), trouble), size: CGSize(width: 600, height: 700), name: "settings-phone-problems")
+
+        let messagesOff = try sample()
+        messagesOff.app.settings.update { $0.readMessages = false }
+        messagesOff.app.permissionState = .notNeeded
+        try await UIPicture.save(dress(SettingsPhoneView(), messagesOff), size: CGSize(width: 600, height: 620), name: "settings-phone-messages-off")
 
         let offline = try sample()
         offline.app.destinationOffline = true

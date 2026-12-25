@@ -100,7 +100,8 @@ enum MenuBarStatus {
                 kind: .destinationOffline, primary: "Your notes drive isn't connected.",
                 detail: offlineDetail(queuedCount: queuedCount), fix: nil, iconName: warning)
         }
-        let urgent = ProblemWords.mostUrgent(errors)
+        // Without the Messages part there are no replies to go wrong.
+        let urgent = ProblemWords.mostUrgent(permission == .notNeeded ? errors.filter { $0.source != .reply } : errors)
         if let urgent, ProblemWords.stopsNotes(urgent.source) {
             return problem(urgent, icon: warning)
         }
@@ -114,14 +115,14 @@ enum MenuBarStatus {
         case .cannotArrive:
             return Line(
                 kind: .iPhoneNotesStuck, primary: "Notes from your iPhone can't reach this Mac.",
-                detail: turnOnICloudDrive, fix: nil, iconName: warning)
+                detail: turnOnICloudDrive, fix: .iCloudSettings, iconName: warning)
         }
         // With replies off, or without the Messages part, a blocked Messages
         // permission changes nothing.
         if automation == .required && !repliesOff && permission != .notNeeded {
             return Line(
                 kind: .automationNeeded, primary: "Notes are being saved, but Rapture can't text you back.",
-                detail: "Your Mac is blocking the “✅ Saved” replies.",
+                detail: ProblemWords.repliesBlocked,
                 fix: .allowReplies, iconName: warning)
         }
         if let urgent {

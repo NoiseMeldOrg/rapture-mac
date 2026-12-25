@@ -18,7 +18,7 @@ After that, Rapture lives in the menu bar at the top of your screen. Click its i
 
 **Siri texts someone else, or asks who you are?** On your iPhone, open **Settings > Siri > My Information** and choose your own contact card.
 
-**Do you use the Rapture app on your iPhone?** In the app, open **Settings > Destinations** and turn on **Rapture Mac**. If that is the only way you send notes, say so on the first setup step and Rapture won't ask to read your Messages.
+**Do you use the Rapture app on your iPhone?** In the app, open **Settings > Destinations** and turn on **Rapture Mac** (part of the app's one-time unlock). If that is the only way you send notes, say so on the first setup step and Rapture won't ask to read your Messages.
 
 Something not working? See [Nothing happened?](#nothing-happened)
 

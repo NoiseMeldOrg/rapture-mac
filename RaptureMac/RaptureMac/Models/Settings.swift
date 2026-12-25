@@ -188,8 +188,9 @@ struct Settings: Codable, Sendable, Equatable {
             .flatMap(ClaudeModel.init(rawValue:)) ?? .sonnet55
         // Absent → on: everyone who used the app before this setting existed
         // keeps saving the texts they send themselves.
-        readMessages = try c.decodeIfPresent(Bool.self, forKey: .readMessages) ?? true
-        // Display only, so a damaged value is dropped instead of throwing.
+        // A damaged value counts as absent; throwing here would reset every
+        // setting to its default. The same for the names, which are display only.
+        readMessages = (try? c.decodeIfPresent(Bool.self, forKey: .readMessages)) ?? true
         allowedNames = (try? c.decodeIfPresent([String: String].self, forKey: .allowedNames)) ?? [:]
     }
 }

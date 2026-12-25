@@ -24,13 +24,8 @@ enum AIEngineResolver {
         if appleAvailable { return .apple }
         if hasAPIKey && !keyRejected { return .anthropic }
 
-        let appleReason = appleUnavailableReason ?? "Apple Intelligence isn't available on this Mac"
-        let keyReason: String
-        if !hasAPIKey {
-            keyReason = "no Claude key is saved"
-        } else {
-            keyReason = "Claude didn't accept the saved key"
-        }
-        return .none(reason: "\(appleReason), and \(keyReason).")
+        var reason = NoteWords.sentence(appleUnavailableReason ?? "Apple Intelligence isn't available on this Mac")
+        if hasAPIKey { reason += " Claude didn't accept the saved key." }
+        return .none(reason: reason)
     }
 }

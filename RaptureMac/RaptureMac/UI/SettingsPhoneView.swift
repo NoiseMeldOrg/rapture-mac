@@ -7,6 +7,8 @@ struct SettingsPhoneView: View {
 
     private var settings: Settings { appState.settings.settings }
 
+    static let messagesOff = "Off, for texts from other people too. When you turn it on again, Rapture also saves the texts sent in between."
+
     var body: some View {
         Form {
             sourcesSection
@@ -48,6 +50,8 @@ struct SettingsPhoneView: View {
                 case .unknown, .notNeeded:
                     EmptyView()
                 }
+            } else {
+                SettingStatus(tone: .waiting, text: Self.messagesOff)
             }
 
             SettingToggle(

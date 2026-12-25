@@ -145,7 +145,9 @@ final class Pipeline {
         stopMessages()
         guard appState.settings.settings.readMessages else {
             appState.permissionState = .notNeeded
+            appState.automationPermissionState = .unknown
             appState.clearError(source: .messagesDatabase)
+            appState.clearError(source: .reply)
             return
         }
         if appState.permissionState == .notNeeded { appState.permissionState = .unknown }

@@ -38,6 +38,16 @@ final class ProblemWordsTests: XCTestCase {
         }
     }
 
+    func testBlockedRepliesStillHaveTheRightButtonAfterARestart() {
+        // The permission state is unknown again; the stored error is not.
+        for stored in [ProblemWords.repliesBlocked, "Automation permission needed for Messages"] {
+            let w = words(.reply, stored)
+            XCTAssertEqual(w.fix, .allowReplies, "opening Messages would not help")
+            XCTAssertTrue(w.title.contains("can't text you back"))
+        }
+        XCTAssertEqual(words(.reply, Replier.replyFailed).fix, .openMessages)
+    }
+
     func testErrorsThatDoNotStopNotesSaySo() {
         for source in ErrorSource.allCases where !ProblemWords.stopsNotes(source) && source != .folder {
             XCTAssertTrue(words(source, "x").title.contains("saved"), "\(source) must not sound like a lost note")

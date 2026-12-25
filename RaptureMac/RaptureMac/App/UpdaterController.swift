@@ -54,7 +54,7 @@ final class UpdaterController {
         isAllowed = isConfigured && !ProcessInfo.processInfo.isRunningXCTests
 
         bridge = SparkleBridge(updates: updates)
-        driver = OneClickUserDriver(hostBundle: .main, delegate: bridge)
+        driver = OneClickUserDriver(windows: SPUStandardUserDriver(hostBundle: .main, delegate: bridge))
         updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: bridge)
 
         updates.checksAutomatically = { [weak self] in self?.automaticallyChecksForUpdates ?? false }

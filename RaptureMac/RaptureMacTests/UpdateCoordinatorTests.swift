@@ -1,3 +1,4 @@
+import Sparkle
 import XCTest
 @testable import Rapture
 
@@ -214,7 +215,56 @@ final class UpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(updater.lastUpdateCheckDate)
     }
 
+    /// Sparkle's alerts wait for a click. A note must be saved meanwhile.
+    /// Not `async`: only then does the main queue run from the run loop here, as
+    /// it does in the app.
+    func testNotesGoOnWhileAnUpdateAlertIsOpen() {
+        for kind in ["error", "up to date"] {
+            let alert = OpenAlert(hostBundle: .main, delegate: nil)
+            let driver = OneClickUserDriver(windows: alert)
+            let closed = expectation(description: kind)
+            // From inside the main queue, as Sparkle does it.
+            DispatchQueue.main.async {
+                let problem = NSError(domain: "test", code: 1)
+                if kind == "error" {
+                    driver.showUpdaterError(problem) { closed.fulfill() }
+                } else {
+                    driver.showUpdateNotFoundWithError(problem) { closed.fulfill() }
+                }
+            }
+            wait(for: [closed], timeout: 10)
+            XCTAssertTrue(alert.aNoteWasSavedMeanwhile, kind)
+        }
+    }
+
     func testWords() {
         for text in [UpdateWords.ready, UpdateWords.finishing, UpdateWords.restarting] { PlainWords.check(text) }
+    }
+}
+
+/// Stands in for Sparkle's alerts: waits like `runModal`, for a click that
+/// never comes, and looks whether other work on the main queue goes on.
+private final class OpenAlert: SPUStandardUserDriver {
+    private(set) var aNoteWasSavedMeanwhile = false
+    private var saved = false
+
+    private func waitForAClick() {
+        DispatchQueue.main.async { self.saved = true }
+        let end = Date().addingTimeInterval(2)
+        while !saved, Date() < end {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+        }
+        // Read here: a moment later the queue goes on in any case.
+        aNoteWasSavedMeanwhile = saved
+    }
+
+    override func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        waitForAClick()
+        acknowledgement()
+    }
+
+    override func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        waitForAClick()
+        acknowledgement()
     }
 }

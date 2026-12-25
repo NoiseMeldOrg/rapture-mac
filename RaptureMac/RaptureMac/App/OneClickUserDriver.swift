@@ -5,18 +5,37 @@ import Sparkle
 /// Update" has downloaded and checked a new version, Sparkle asks a second time
 /// ("Ready to Install"). The person already said yes, so this answers for them.
 /// The window goes away, and Rapture says itself what it is waiting for.
-/// Everything else is passed on unchanged.
+///
+/// The alerts "You're up to date" and "Update Error" are opened a little
+/// differently, see `openAlert`. Everything else is passed on unchanged.
 @MainActor
 final class OneClickUserDriver: NSObject, SPUUserDriver {
     private let windows: SPUStandardUserDriver
 
-    init(hostBundle: Bundle, delegate: any SPUStandardUserDriverDelegate) {
-        windows = SPUStandardUserDriver(hostBundle: hostBundle, delegate: delegate)
+    init(windows: SPUStandardUserDriver) {
+        self.windows = windows
     }
 
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         windows.dismissUpdateInstallation()
         reply(.install)
+    }
+
+    /// Sparkle calls from inside the main queue, and its alerts wait there for
+    /// a click. Until then nothing else on the main queue runs, so no note was
+    /// saved while such an alert was open, for hours if nobody was at the Mac.
+    /// Opened from the run loop instead, the main queue goes on behind it.
+    private func openAlert(_ open: @escaping @MainActor () -> Void) {
+        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated(open) }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
+    func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        openAlert { [windows] in windows.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement) }
+    }
+
+    func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        openAlert { [windows] in windows.showUpdaterError(error, acknowledgement: acknowledgement) }
     }
 
     // MARK: - Passed on
@@ -39,14 +58,6 @@ final class OneClickUserDriver: NSObject, SPUUserDriver {
 
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: any Error) {
         windows.showUpdateReleaseNotesFailedToDownloadWithError(error)
-    }
-
-    func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        windows.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement)
-    }
-
-    func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        windows.showUpdaterError(error, acknowledgement: acknowledgement)
     }
 
     func showDownloadInitiated(cancellation: @escaping () -> Void) {

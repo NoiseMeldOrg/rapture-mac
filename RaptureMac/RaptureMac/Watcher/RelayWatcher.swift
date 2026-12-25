@@ -50,10 +50,12 @@ final class RelayWatcher {
     }
 
     private let folder: URL
+    private let cloud: CloudFiles
     private var pollTask: Task<Void, Never>?
 
-    init(folder: URL) {
+    init(folder: URL, cloud: CloudFiles = .live) {
         self.folder = folder
+        self.cloud = cloud
     }
 
     /// Starts the polling loop. `enabledProvider` is read every tick, so the
@@ -67,12 +69,11 @@ final class RelayWatcher {
         // Newest-only buffering: each batch is a full re-derivable snapshot, so a
         // stale queued snapshot is worthless once a newer one exists.
         let (stream, continuation) = AsyncStream<RelayScanBatch>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let folder = self.folder
+        let folder = self.folder, cloud = self.cloud
         pollTask = Task.detached(priority: .utility) {
             var firstSeen: [String: Date] = [:]
             var lastPosted: RelayStatus?
             var lastWaitingSince: Date??
-            var loggedNudgeFailures: Set<String> = []
 
             // When the oldest still-undownloaded relay item was first seen;
             // posted only on change. Lets the menu bar warn about an iPhone
@@ -95,13 +96,11 @@ final class RelayWatcher {
                     await post(.off)
                     await postWaitingSince(nil)
                 } else if let entries = try? FileManager.default.contentsOfDirectory(atPath: folder.path) {
-                    let plan = Self.plan(entries: entries, firstSeen: firstSeen, now: Date())
+                    let undelivered = Set(entries.filter { cloud.isUndelivered(folder.appendingPathComponent($0)) })
+                    let plan = Self.plan(entries: entries, undelivered: undelivered, firstSeen: firstSeen, now: Date())
                     firstSeen = plan.newFirstSeen
                     for name in plan.placeholdersToNudge {
-                        Self.nudgeDownload(
-                            of: folder.appendingPathComponent(name),
-                            loggedFailures: &loggedNudgeFailures
-                        )
+                        cloud.ask(folder.appendingPathComponent(name))
                     }
                     if plan.placeholdersToNudge.isEmpty {
                         await post(.watching)
@@ -153,14 +152,20 @@ final class RelayWatcher {
     struct RelayScanPlan: Equatable, Sendable {
         var readyTxt: [ReadyTxt]
         var orphanAudio: [String]
-        /// Logical filenames still undownloaded (their `.icloud` placeholder exists).
+        /// Names of files iCloud lists but has not delivered.
         var placeholdersToNudge: [String]
         var newFirstSeen: [String: Date]
     }
 
     /// Classifies one directory snapshot into work. Pure: all timing decisions flow
     /// from the injected `firstSeen` map and `now`.
-    nonisolated static func plan(entries: [String], firstSeen: [String: Date], now: Date) -> RelayScanPlan {
+    ///
+    /// - Parameter undelivered: entries that stand there under their own name
+    ///   with nothing in them yet (see `CloudFiles`). They count like the
+    ///   `.icloud` placeholders of older macOS versions: never ready.
+    nonisolated static func plan(
+        entries: [String], undelivered: Set<String> = [], firstSeen: [String: Date], now: Date
+    ) -> RelayScanPlan {
         var visibleTxt: Set<String> = []
         var visibleAudio: Set<String> = []
         var placeholderTargets: Set<String> = []
@@ -171,9 +176,9 @@ final class RelayWatcher {
             } else if entry.hasPrefix(".") {
                 continue // .DS_Store and other hidden files: ignored, never deleted
             } else if entry.lowercased().hasSuffix(".txt") {
-                visibleTxt.insert(entry)
+                if undelivered.contains(entry) { placeholderTargets.insert(entry) } else { visibleTxt.insert(entry) }
             } else if entry.lowercased().hasSuffix(".m4a") {
-                visibleAudio.insert(entry)
+                if undelivered.contains(entry) { placeholderTargets.insert(entry) } else { visibleAudio.insert(entry) }
             }
             // Unknown extensions: ignored, never deleted.
         }
@@ -252,31 +257,5 @@ final class RelayWatcher {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: stamp)
-    }
-
-    // MARK: - Placeholder downloads
-
-    /// Asks the file provider to materialize an undownloaded item. Primary path is
-    /// `startDownloadingUbiquitousItem`; if that throws (the app has no iCloud
-    /// entitlement of its own, so it may for another app's container), fall back to
-    /// a coordinated read intent, which also requests materialization. The fallback
-    /// runs detached because a read intent blocks until the download completes and
-    /// must not stall the poll loop. Both are file-system APIs; no networking.
-    nonisolated static func nudgeDownload(of url: URL, loggedFailures: inout Set<String>) {
-        do {
-            try FileManager.default.startDownloadingUbiquitousItem(at: url)
-        } catch {
-            let name = url.lastPathComponent
-            guard !loggedFailures.contains(name) else { return }
-            loggedFailures.insert(name)
-            log.warning("startDownloadingUbiquitousItem failed for \(name, privacy: .public): \(error.localizedDescription, privacy: .public); trying coordinated read")
-            Task.detached(priority: .utility) {
-                var coordinationError: NSError?
-                NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { _ in }
-                if let coordinationError {
-                    log.warning("Coordinated read for \(name, privacy: .public) failed: \(coordinationError.localizedDescription, privacy: .public)")
-                }
-            }
-        }
     }
 }

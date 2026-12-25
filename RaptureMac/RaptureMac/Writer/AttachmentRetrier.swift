@@ -19,16 +19,19 @@ final class AttachmentRetrier {
 
     private let appState: AppState
     private let sleep: @Sendable (TimeInterval) async -> Void
+    private let cloud: CloudFiles
     private let clock: @Sendable () -> Date
     private var tasks: [URL: Task<Void, Never>] = [:]
 
     init(
         appState: AppState,
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
+        cloud: CloudFiles = .live,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.appState = appState
         self.sleep = sleep
+        self.cloud = cloud
         self.clock = clock
     }
 
@@ -93,7 +96,7 @@ final class AttachmentRetrier {
     func attempt(noteURL: URL, attachments: [AttachmentRef]) async -> [AttachmentRef] {
         await appState.captureGate.withLock {
             let fm = FileManager.default
-            guard fm.fileExists(atPath: noteURL.path) else { return attachments }
+            guard fm.fileExists(atPath: noteURL.path), (try? cloud.requireDelivered(noteURL)) != nil else { return attachments }
             let dir = noteURL.deletingPathExtension()
             var still: [AttachmentRef] = []
             var copiedAny = false
@@ -114,7 +117,7 @@ final class AttachmentRetrier {
             }
             if copiedAny {
                 do {
-                    let text = String(decoding: try Data(contentsOf: noteURL), as: UTF8.self)
+                    let text = String(decoding: try await cloud.read(noteURL), as: UTF8.self)
                     let updated = NoteFooter.replacing(
                         in: text, isMarkdown: noteURL.pathExtension == "md",
                         folder: dir.lastPathComponent, files: NoteFooter.attachmentFiles(in: dir))

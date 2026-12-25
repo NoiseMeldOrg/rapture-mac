@@ -8,7 +8,7 @@ enum TriageStatus: Equatable, Sendable {
     case waitingForFolder
     /// Watching the destination root for external `.txt` arrivals.
     case watching
-    /// `.icloud` placeholders at the root are being nudged to download.
+    /// Files at the root that iCloud lists but has not delivered were asked for.
     case waitingForDownload(count: Int)
     /// A backlog drain is in progress.
     case triaging(done: Int, total: Int)

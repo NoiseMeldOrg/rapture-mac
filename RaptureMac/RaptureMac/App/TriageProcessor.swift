@@ -41,6 +41,7 @@ final class TriageProcessor {
     /// met again after the user switched triage on) files as a meeting: no AI,
     /// no handoffs, and recorded here so later summaries replace it.
     private let meetingLedger: MeetingLedger?
+    private let cloud: CloudFiles
     private let clock: @Sendable () -> Date
     /// Test override; nil means "read the CURRENT zone at each use", matching the
     /// writers (a system time-zone change mid-run must not date backlog notes with
@@ -58,6 +59,7 @@ final class TriageProcessor {
         ai: (any AITriageProviding)? = nil,
         enrichment: (any LinkEnriching)? = nil,
         meetingLedger: MeetingLedger? = nil,
+        cloud: CloudFiles = .live,
         clock: @escaping @Sendable () -> Date = { Date() },
         timeZone: TimeZone? = nil
     ) {
@@ -68,6 +70,7 @@ final class TriageProcessor {
         self.ai = ai
         self.enrichment = enrichment
         self.meetingLedger = meetingLedger
+        self.cloud = cloud
         self.clock = clock
         self.timeZoneOverride = timeZone
     }
@@ -132,13 +135,10 @@ final class TriageProcessor {
             return
         }
 
-        // Read off the main actor: a dataless File-Provider file blocks the read
-        // until its download completes, and that wait must not freeze the UI.
-        // Task.detached rather than an inherited Task because the synchronous read
-        // is the entire body and must not start on the main actor.
+        // Never on the main thread, and never a file that isn't here yet.
         let data: Data
         do {
-            data = try await PatientRead.data(at: sourceURL)
+            data = try await cloud.read(sourceURL)
         } catch {
             fail(name: name, reason: "“\(name)” couldn't be opened. \(NoteWords.sentence(error.localizedDescription))")
             return
@@ -258,7 +258,7 @@ final class TriageProcessor {
                     meetingId: id, noteRelativePath: "", part: meeting.header.part,
                     relayFilenames: [], appliedSummaryHashes: [], updatedAt: clock())
                 entry.noteRelativePath = CaptureContract.relativePath(of: mdURL, in: folder)
-                entry.noteHash = MeetingFiler.fileHash(mdURL)
+                entry.noteHash = (try? await cloud.read(mdURL)).map(MeetingLedger.hash(of:))
                 entry.part = meeting.header.part
                 meetingLedger.upsert(entry)
             }

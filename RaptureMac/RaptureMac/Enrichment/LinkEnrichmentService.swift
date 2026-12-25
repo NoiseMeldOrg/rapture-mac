@@ -43,6 +43,7 @@ final class LinkEnrichmentService: LinkEnriching {
     }
 
     private let appState: AppState
+    private let cloud: CloudFiles
     private let fetcher: any LinkFetching
     private let ledger: EnrichedLinkLedger
     private let triageLedger: TriageLedger
@@ -70,11 +71,13 @@ final class LinkEnrichmentService: LinkEnriching {
         triageLedger: TriageLedger,
         destinationGuard: DestinationGuard = DestinationGuard(),
         transcriptDispatch: (any TranscriptDispatching)? = nil,
+        cloud: CloudFiles = .live,
         clock: @escaping @Sendable () -> Date = { Date() },
         retrySpacing: [TimeInterval] = [30, 120],
         sleeper: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     ) {
         self.appState = appState
+        self.cloud = cloud
         self.fetcher = fetcher
         self.ledger = ledger
         self.triageLedger = triageLedger
@@ -516,7 +519,7 @@ final class LinkEnrichmentService: LinkEnriching {
     /// failure leaves an honest stale link, never data loss).
     private func rewriteFooter(at noteURL: URL, from oldFolder: String, to newFolder: String) async {
         guard oldFolder != newFolder else { return }
-        guard let data = await detachedRead(noteURL) else { return }
+        guard let data = try? await cloud.read(noteURL) else { return }
         let text = String(decoding: data, as: UTF8.self)
         guard let rewritten = CaptureContract.rewriteFooterFolder(inMarkdown: text, from: oldFolder, to: newFolder) else { return }
         try? AtomicFile.write(Data(rewritten.utf8), to: noteURL)
@@ -524,7 +527,7 @@ final class LinkEnrichmentService: LinkEnriching {
 
     private func appendMediaLink(noteRelativePath: String, in folder: URL, label: String, artifactFilename: String) async {
         let noteURL = folder.appendingPathComponent(noteRelativePath)
-        guard let data = await detachedRead(noteURL) else { return }
+        guard let data = try? await cloud.read(noteURL) else { return }
         let text = String(decoding: data, as: UTF8.self)
         // Notes live in Links/, artifacts in Links/Media/ — one hop down.
         guard let appended = EnrichmentArtifact.appendingMediaLink(
@@ -534,13 +537,5 @@ final class LinkEnrichmentService: LinkEnriching {
         } catch {
             Self.log.warning("media-link append failed for \(noteRelativePath, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    /// Reads must not block the main actor (dataless File-Provider files can
-    /// stall until download) — the TriageProcessor discipline.
-    private func detachedRead(_ url: URL) async -> Data? {
-        try? await Task.detached(priority: .utility) {
-            try Data(contentsOf: url)
-        }.value
     }
 }

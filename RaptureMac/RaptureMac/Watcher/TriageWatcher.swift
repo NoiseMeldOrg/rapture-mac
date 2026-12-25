@@ -28,7 +28,10 @@ final class TriageWatcher {
     /// preserved (old) modification dates and would look instantly settled.
     nonisolated static let settleAge: TimeInterval = 5
 
+    private let cloud: CloudFiles
     private var pollTask: Task<Void, Never>?
+
+    init(cloud: CloudFiles = .live) { self.cloud = cloud }
 
     /// Starts the polling loop. Both providers are read every tick, so a mode flip
     /// or folder relocation needs no watcher restart. `onStatus` receives
@@ -41,12 +44,12 @@ final class TriageWatcher {
         // Newest-only buffering: every batch is a full re-derivable snapshot, so a
         // stale queued snapshot is worthless once a newer one exists.
         let (stream, continuation) = AsyncStream<TriageScanBatch>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let cloud = self.cloud
         pollTask = Task.detached(priority: .utility) {
             var firstSeen: [String: Date] = [:]
             var previousSizes: [String: Int] = [:]
             var watchedFolderPath: String?
             var lastPosted: TriageStatus?
-            var loggedNudgeFailures: Set<String> = []
 
             func post(_ status: TriageStatus) async {
                 guard status != lastPosted else { return }
@@ -62,16 +65,13 @@ final class TriageWatcher {
                 } else if let folder = await folderProvider() {
                     // A relocated folder starts with fresh settle state: a same-named
                     // file in the new root must earn its own two sightings, never
-                    // inherit another file's aging/size history. Nudge-failure logging
-                    // resets too, so a placeholder that migrated with the folder gets
-                    // its coordinated-read fallback retried in the new location.
+                    // inherit another file's aging/size history.
                     if watchedFolderPath != folder.path {
                         watchedFolderPath = folder.path
                         firstSeen = [:]
                         previousSizes = [:]
-                        loggedNudgeFailures = []
                     }
-                    let entries = Self.scanEntries(in: folder)
+                    let entries = Self.scanEntries(in: folder, cloud: cloud)
                     let plan = Self.plan(
                         entries: entries,
                         firstSeen: firstSeen,
@@ -81,10 +81,7 @@ final class TriageWatcher {
                     firstSeen = plan.newFirstSeen
                     previousSizes = plan.newSizes
                     for name in plan.placeholdersToNudge {
-                        RelayWatcher.nudgeDownload(
-                            of: folder.appendingPathComponent(name),
-                            loggedFailures: &loggedNudgeFailures
-                        )
+                        cloud.ask(folder.appendingPathComponent(name))
                     }
                     if plan.placeholdersToNudge.isEmpty {
                         await post(.watching)
@@ -120,11 +117,13 @@ final class TriageWatcher {
         let isDirectory: Bool
         let size: Int
         let modifiedAt: Date?
+        /// Listed, with nothing in it yet (see `CloudFiles`).
+        var isUndelivered = false
     }
 
     /// One filesystem snapshot of the root: names plus the attributes the planner
     /// needs. Runs on the detached poll task, never the main actor.
-    nonisolated static func scanEntries(in folder: URL) -> [Entry] {
+    nonisolated static func scanEntries(in folder: URL, cloud: CloudFiles = .live) -> [Entry] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
         guard let urls = try? FileManager.default.contentsOfDirectory(
             at: folder,
@@ -137,7 +136,8 @@ final class TriageWatcher {
                 name: url.lastPathComponent,
                 isDirectory: values?.isDirectory ?? false,
                 size: values?.fileSize ?? 0,
-                modifiedAt: values?.contentModificationDate
+                modifiedAt: values?.contentModificationDate,
+                isUndelivered: cloud.isUndelivered(url)
             )
         }
     }
@@ -173,6 +173,7 @@ final class TriageWatcher {
             }
             if entry.name.hasPrefix(".") { continue }  // hidden + atomic-write temp files
             guard entry.name.lowercased().hasSuffix(".txt") else { continue }
+            if entry.isUndelivered { placeholders.append(entry.name); continue }
             candidates.append(entry)
         }
 

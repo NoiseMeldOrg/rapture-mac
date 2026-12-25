@@ -23,9 +23,11 @@ final class MeetingFiler {
     nonisolated static let fallbackTitle = "Meeting"
 
     private let destinationGuard: DestinationGuard
+    private let cloud: CloudFiles
 
-    init(destinationGuard: DestinationGuard = DestinationGuard()) {
+    init(destinationGuard: DestinationGuard = DestinationGuard(), cloud: CloudFiles = .live) {
         self.destinationGuard = destinationGuard
+        self.cloud = cloud
     }
 
     // MARK: - Write / replace
@@ -157,9 +159,18 @@ final class MeetingFiler {
         try FileManager.default.copyItem(at: note, to: copyURL)
     }
 
-    /// Hash of a note file as it is on disk now (nil when unreadable).
-    nonisolated static func fileHash(_ url: URL) -> String? {
-        (try? Data(contentsOf: url)).map(MeetingLedger.hash(of:))
+    /// Hash of a note file as it is on disk now.
+    func hash(of note: URL) async throws -> String {
+        MeetingLedger.hash(of: try await cloud.read(note))
+    }
+
+    /// Throws unless the note and its attachment folder are on this Mac. A
+    /// synced notes folder may keep older notes in iCloud only, and a note that
+    /// can't be read must not be rewritten: the person may have edited it.
+    func requireHere(_ note: URL) throws {
+        let what = "“\(NoteWords.title(of: note))”"
+        try cloud.requireDelivered(note, called: what)
+        try cloud.requireDelivered(note.deletingPathExtension(), called: what)
     }
 
     // MARK: - Late audio
@@ -171,6 +182,11 @@ final class MeetingFiler {
         guard destinationGuard.check(folder) != .volumeAbsent else {
             return WriteResult(outcome: .unavailable, failedAttachments: [])
         }
+        do {
+            try requireHere(note)
+        } catch {
+            return WriteResult(outcome: .failure(reason: error.localizedDescription), failedAttachments: [audioURL.path])
+        }
         let attachmentDir = note.deletingPathExtension()
         guard RelayFiler.isUsableAttachmentDirectory(attachmentDir) else {
             return WriteResult(outcome: .failure(reason: "The recording couldn't be added to “\(NoteWords.title(of: note))”."), failedAttachments: [audioURL.path])
@@ -179,7 +195,7 @@ final class MeetingFiler {
             return WriteResult(outcome: .failure(reason: "The recording couldn't be copied."), failedAttachments: [audioURL.path])
         }
         do {
-            let text = String(decoding: try Data(contentsOf: note), as: UTF8.self)
+            let text = String(decoding: try await cloud.read(note), as: UTF8.self)
             let folderName = attachmentDir.lastPathComponent
             let files = NoteFooter.attachmentFiles(in: attachmentDir)
             let updated = NoteFooter.replacing(in: text, isMarkdown: note.pathExtension == "md", folder: folderName, files: files)
@@ -195,20 +211,37 @@ final class MeetingFiler {
     /// The meeting's note: the recorded path while it still exists, else a scan
     /// for the id (the user may have renamed or moved the note within the
     /// folder, or state.json may have been reset). Scans `Meetings/*.md` for
-    /// `meeting_id:` frontmatter and root `*.txt` for the raw-mode marker.
-    nonisolated static func locateNote(meetingId: String, recordedPath: String?, in folder: URL) -> URL? {
-        let fm = FileManager.default
+    /// `meeting_id:` frontmatter and root `*.txt` for the raw-mode marker, on a
+    /// thread of its own: there can be many.
+    ///
+    /// - Parameter patient: throw when nothing matched but some notes are in
+    ///   iCloud only, because one of them may be it, and a second note for one
+    ///   meeting would be wrong. They are asked for. With `false`, they no
+    ///   longer count: filing the meeting matters more than a possible double.
+    func locateNote(meetingId: String, recordedPath: String?, in folder: URL, patient: Bool = true) async throws -> URL? {
         if let recordedPath, !recordedPath.isEmpty {
             let url = folder.appendingPathComponent(recordedPath)
-            if fm.fileExists(atPath: url.path), !isDirectory(url) { return url }
+            if FileManager.default.fileExists(atPath: url.path), !Self.isDirectory(url) { return url }
         }
+        let cloud = self.cloud
         let meetingsDir = folder.appendingPathComponent(CaptureType.meeting.subfolder, isDirectory: true)
-        for url in files(in: meetingsDir, ext: "md") where frontmatterMeetingId(of: url) == meetingId {
-            return url
+        let scan = { @Sendable () -> (URL?, [URL]) in
+            var missing: [URL] = []
+            for (dir, ext) in [(meetingsDir, "md"), (folder, "txt")] {
+                guard !cloud.isUndelivered(dir) else { missing.append(dir); continue }
+                for url in Self.files(in: dir, ext: ext) {
+                    guard !cloud.isUndelivered(url) else { missing.append(url); continue }
+                    let id = ext == "md" ? Self.frontmatterMeetingId(of: url) : MeetingMarker.peek(fileAt: url)?.meetingId
+                    if id == meetingId { return (url, []) }
+                }
+            }
+            return (nil, missing)
         }
-        for url in files(in: folder, ext: "txt") where MeetingMarker.peek(fileAt: url)?.meetingId == meetingId {
-            return url
-        }
+        let result = try? await PatientRead.first(within: cloud.limit, key: "meetings in \(folder.path)", scan)
+        if let found = result?.0 { return found }
+        result?.1.forEach(cloud.ask)
+        let sawThemAll = result?.1.isEmpty == true
+        if patient, !sawThemAll { throw NotDeliveredYet(what: "your earlier meeting notes") }
         return nil
     }
 
@@ -237,7 +270,7 @@ final class MeetingFiler {
         } catch {
             return false
         }
-        if await RelayFiler.copyWithRetry(from: audioURL, to: destination) { return true }
+        if await cloud.copyWithRetry(from: audioURL, to: destination) { return true }
         FileSafety.removeIfEmpty(dir)
         return false
     }

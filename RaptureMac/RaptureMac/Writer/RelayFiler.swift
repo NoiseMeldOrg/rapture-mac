@@ -16,15 +16,17 @@ protocol RelayFiling: Sendable {
 @MainActor
 final class RelayFiler: RelayFiling {
     static let log = Logger(subsystem: "noisemeld.RaptureMac", category: "RelayFiler")
-    static let audioRetryDelay: TimeInterval = 2
+    nonisolated static let audioRetryDelay: TimeInterval = 2
 
     private let destinationGuard: DestinationGuard
     /// AI triage seam (M4); voice-note captures in `.full` mode only.
     private let ai: (any AITriageProviding)?
+    private let cloud: CloudFiles
 
-    init(destinationGuard: DestinationGuard = DestinationGuard(), ai: (any AITriageProviding)? = nil) {
+    init(destinationGuard: DestinationGuard = DestinationGuard(), ai: (any AITriageProviding)? = nil, cloud: CloudFiles = .live) {
         self.destinationGuard = destinationGuard
         self.ai = ai
+        self.cloud = cloud
     }
 
     func file(_ candidate: RelayCandidate, to folder: URL, mode: TriageMode) async -> WriteResult {
@@ -45,7 +47,7 @@ final class RelayFiler: RelayFiling {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-            let data = try Data(contentsOf: candidate.txtURL)
+            let data = try await cloud.read(candidate.txtURL)
             // Lossy decode: a malformed byte sequence files with replacement
             // characters rather than crashing or stalling the relay forever.
             let text = String(decoding: data, as: UTF8.self)
@@ -59,7 +61,7 @@ final class RelayFiler: RelayFiling {
             if let audioURL = candidate.audioURL {
                 try FileManager.default.createDirectory(at: attachmentFolderURL, withIntermediateDirectories: true)
                 let filename = FileWriter.sanitizeAttachmentFilename(audioURL.lastPathComponent)
-                if await Self.copyWithRetry(from: audioURL, to: attachmentFolderURL.appendingPathComponent(filename)) {
+                if await cloud.copyWithRetry(from: audioURL, to: attachmentFolderURL.appendingPathComponent(filename)) {
                     copiedAttachments.append((folder: attachmentFolderName, filename: filename))
                 } else {
                     failedAttachments.append(audioURL.path)
@@ -85,7 +87,7 @@ final class RelayFiler: RelayFiling {
     /// relay title, else the deterministic derivation from the body.
     private func fileTriaged(_ candidate: RelayCandidate, to folder: URL) async -> WriteResult {
         do {
-            let data = try Data(contentsOf: candidate.txtURL)
+            let data = try await cloud.read(candidate.txtURL)
             let text = String(decoding: data, as: UTF8.self)
 
             let classification = TriageClassifier.classify(text)
@@ -121,7 +123,7 @@ final class RelayFiler: RelayFiling {
             if let audioURL = candidate.audioURL {
                 try FileManager.default.createDirectory(at: attachmentFolderURL, withIntermediateDirectories: true)
                 let filename = FileWriter.sanitizeAttachmentFilename(audioURL.lastPathComponent)
-                if await Self.copyWithRetry(from: audioURL, to: attachmentFolderURL.appendingPathComponent(filename)) {
+                if await cloud.copyWithRetry(from: audioURL, to: attachmentFolderURL.appendingPathComponent(filename)) {
                     copied.append(CaptureContract.FooterAttachment(folder: attachmentFolderName, filename: filename))
                 } else {
                     failedAttachments.append(audioURL.path)
@@ -178,7 +180,7 @@ final class RelayFiler: RelayFiling {
 
             let filename = FileWriter.sanitizeAttachmentFilename(url.lastPathComponent)
             let destination = directory.appendingPathComponent(filename)
-            if await Self.copyWithRetry(from: url, to: destination) {
+            if await cloud.copyWithRetry(from: url, to: destination) {
                 return WriteResult(outcome: .success(destination), failedAttachments: [])
             }
             FileSafety.removeIfEmpty(directory)
@@ -211,24 +213,6 @@ final class RelayFiler: RelayFiling {
             }
             candidate = "\(baseName)-\(suffix)"
             suffix += 1
-        }
-    }
-
-    /// Same one-retry convention as `FileWriter.copyAttachment`: iCloud may still be
-    /// settling the file, so a failed copy gets one more chance after a short delay.
-    nonisolated static func copyWithRetry(from source: URL, to destination: URL) async -> Bool {
-        if copyIfSourceExists(from: source, to: destination) { return true }
-        try? await Task.sleep(for: .seconds(audioRetryDelay))
-        return copyIfSourceExists(from: source, to: destination)
-    }
-
-    private nonisolated static func copyIfSourceExists(from source: URL, to destination: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: source.path) else { return false }
-        do {
-            try FileManager.default.copyItem(at: source, to: destination)
-            return true
-        } catch {
-            return false
         }
     }
 }

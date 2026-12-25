@@ -298,4 +298,49 @@ final class WorkInHandTests: XCTestCase {
         let quick = try? await PatientRead.first(within: 5) { 2 }
         XCTAssertEqual(quick, 2)
     }
+
+    /// The limit has to hold after any number of reads that never end. In the
+    /// shared pool it stopped working after 63.
+    func testTheLimitHoldsAfterManyReadsThatNeverEnd() async {
+        let never = DispatchSemaphore(value: 0)
+        let many = 150
+        defer { for _ in 0..<many { never.signal() } }
+        let givenUp = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<many {
+                group.addTask {
+                    do { _ = try await PatientRead.first(within: 0.2) { never.wait(); return 1 }; return false } catch { return true }
+                }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        XCTAssertEqual(givenUp, many)
+        let start = Date()
+        let healthy = try? await PatientRead.first(within: 5) { 2 }
+        XCTAssertEqual(healthy, 2, "a file that is there is still read")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1)
+    }
+
+    func testOneStuckFileBlocksOneThreadAndIsReadAgainOnceItIsFree() async {
+        let never = DispatchSemaphore(value: 0)
+        let started = Counter()
+        for _ in 0..<3 {
+            _ = try? await PatientRead.first(within: 0.05, key: "the file") { started.up(); never.wait(); return 1 }
+        }
+        XCTAssertEqual(started.value, 1, "the next tries do not add a thread each")
+        never.signal()
+        var read: Int?
+        for _ in 0..<100 where read == nil {
+            try? await Task.sleep(for: .milliseconds(10))
+            read = try? await PatientRead.first(within: 5, key: "the file") { 2 }
+        }
+        XCTAssertEqual(read, 2)
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        nonisolated init() {}
+        nonisolated func up() { lock.withLock { count += 1 } }
+        nonisolated var value: Int { lock.withLock { count } }
+    }
 }

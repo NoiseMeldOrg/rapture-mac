@@ -38,6 +38,7 @@ nonisolated struct OutputFolderMigrator {
         case destinationNotWritable(String)
         case insufficientSpace(needed: Int64, available: Int64)
         case verificationFailed(item: String)
+        case notOnThisMac(count: Int)
 
         var errorDescription: String? {
             switch self {
@@ -51,6 +52,8 @@ nonisolated struct OutputFolderMigrator {
                 return "There isn't enough space there. Your notes need \(n) and \(a) is free."
             case .verificationFailed(let item):
                 return "“\(item)” didn't copy correctly, so your notes stay where they were."
+            case .notOnThisMac(let count):
+                return "\(NoteWords.count(count, "file is", "files are")) in the cloud only and not on this Mac yet. Rapture asked for \(count == 1 ? "it" : "them"). Try again in a few minutes."
             }
         }
     }
@@ -58,9 +61,11 @@ nonisolated struct OutputFolderMigrator {
     static let log = Logger(subsystem: "noisemeld.RaptureMac", category: "OutputFolderMigrator")
 
     let fileManager: FileManager
+    let cloud: CloudFiles
 
-    init(fileManager: FileManager = .default) {
+    init(fileManager: FileManager = .default, cloud: CloudFiles = .live) {
         self.fileManager = fileManager
+        self.cloud = cloud
     }
 
     /// Move every top-level item (including dotfiles) from `oldRaw` into `newRaw`.
@@ -86,6 +91,15 @@ nonisolated struct OutputFolderMigrator {
         guard oldExists, oldIsDir.boolValue else {
             try ensureDirectory(new)
             return report
+        }
+
+        // Taking a file out of its cloud folder needs what is in it. A file that
+        // isn't on this Mac would stop the move halfway, for good if it never
+        // comes, and no note is saved during a move. So nothing starts yet.
+        if !Self.staysInItsCloud(old, new) {
+            let missing = undelivered(in: old)
+            missing.forEach(cloud.ask)
+            guard missing.isEmpty else { throw MigrationError.notOnThisMac(count: missing.count) }
         }
 
         try ensureDirectory(new)
@@ -142,6 +156,8 @@ nonisolated struct OutputFolderMigrator {
               let enumerator = fileManager.enumerator(at: old, includingPropertiesForKeys: [.isRegularFileKey])
         else { return plan }
         for case let url as URL in enumerator {
+            // Looking into a folder that isn't on this Mac would wait for it.
+            if cloud.isUndelivered(url) { enumerator.skipDescendants() }
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
             plan.fileCount += 1
             if Self.isNoteExtension(url.pathExtension), !Self.isPreserveOnCollision(url) {
@@ -153,6 +169,40 @@ nonisolated struct OutputFolderMigrator {
             }
         }
         return plan
+    }
+
+    // MARK: - Files that are in the cloud only
+
+    /// Every file and folder under `folder` that isn't on this Mac.
+    func undelivered(in folder: URL) -> [URL] {
+        if cloud.isUndelivered(folder) { return [folder] }
+        guard let enumerator = fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) else { return [] }
+        var missing: [URL] = []
+        for case let url as URL in enumerator where cloud.isUndelivered(url) {
+            missing.append(url)
+            enumerator.skipDescendants()
+        }
+        return missing
+    }
+
+    /// Within one cloud folder a move is only a new name, and works for files
+    /// that aren't on this Mac too.
+    static func staysInItsCloud(_ old: URL, _ new: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        guard let from = cloudName(of: old, home: home) else { return false }
+        return from == cloudName(of: new, home: home)
+    }
+
+    private static func cloudName(of url: URL, home: URL) -> String? {
+        let base = normalize(home).pathComponents, path = normalize(url).pathComponents
+        guard path.starts(with: base) else { return nil }
+        let rest = Array(path.dropFirst(base.count))
+        switch rest.first {
+        // Desktop and Documents belong to iCloud Drive when they are synced.
+        case "Desktop", "Documents": return "iCloud"
+        case "Library" where rest.count > 1 && rest[1] == "Mobile Documents": return "iCloud"
+        case "Library" where rest.count > 2 && rest[1] == "CloudStorage": return rest[2]
+        default: return nil
+        }
     }
 
     // MARK: - Per-item move / merge

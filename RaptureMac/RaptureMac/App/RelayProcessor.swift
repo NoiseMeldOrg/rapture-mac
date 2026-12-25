@@ -25,7 +25,12 @@ final class RelayProcessor {
     /// not a note. Reported once and left in the relay for the user, never deleted.
     nonisolated static let maxTxtBytes = 10 * 1024 * 1024
 
+    /// A meeting waits this many tries (about ten minutes) for earlier meeting
+    /// notes that are in iCloud only, then it is saved without them.
+    nonisolated static let triesForEarlierMeetings = 10
+
     private let appState: AppState
+    private let cloud: CloudFiles
     private let filer: any RelayFiling
     private let ledger: RelayFiledLedger
     private let triageLedger: TriageLedger
@@ -59,16 +64,18 @@ final class RelayProcessor {
         enrichment: (any LinkEnriching)? = nil,
         meetingFiler: MeetingFiler? = nil,
         meetingLedger: MeetingLedger? = nil,
+        cloud: CloudFiles = .live,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.appState = appState
+        self.cloud = cloud
         self.filer = filer
         self.ledger = ledger
         self.triageLedger = triageLedger
         self.destinationGuard = destinationGuard
         self.handoff = handoff
         self.enrichment = enrichment
-        self.meetingFiler = meetingFiler ?? MeetingFiler(destinationGuard: destinationGuard)
+        self.meetingFiler = meetingFiler ?? MeetingFiler(destinationGuard: destinationGuard, cloud: cloud)
         self.meetingLedger = meetingLedger ?? MeetingLedger(stateStore: appState.state, clock: clock)
         self.clock = clock
     }
@@ -115,7 +122,18 @@ final class RelayProcessor {
         reportedOversized.formIntersection(present)
 
         let mode = settings.triageMode
-        let peeked = batch.candidates.map { ($0, MeetingMarker.peek(fileAt: $0.txtURL)) }
+        var peeked: [(RelayCandidate, MeetingMarker.Header?)] = []
+        for candidate in batch.candidates {
+            guard appState.work.acceptsNewWork else { return }
+            guard Self.shouldAttempt(name: candidate.relayFilename, lastFailureAt: lastFailureAt, now: clock()) else { continue }
+            do {
+                peeked.append((candidate, try await cloud.meetingHeader(of: candidate.txtURL)))
+            } catch {
+                // Not here (any more): not to be taken for an ordinary note.
+                // The next scan counts it as waiting for iCloud.
+                if !cloud.isUndelivered(candidate.txtURL) { fail(candidate.relayFilename, error.localizedDescription) }
+            }
+        }
         for (candidate, meeting) in Self.meetingOrdered(peeked, modifiedAt: Self.modificationDate(of:)) {
             // An update is waiting: the rest stay in iCloud until after it.
             guard appState.work.acceptsNewWork else { return }
@@ -165,7 +183,7 @@ final class RelayProcessor {
             let audioCopied = candidate.audioURL != nil && result.failedAttachments.isEmpty
             // One read serves both the triage-ledger hash and the handoff text;
             // the relay copy still exists here (deleted below).
-            let relayData = (handoff != nil || mode == .full) ? try? Data(contentsOf: candidate.txtURL) : nil
+            let relayData = (handoff != nil || mode == .full) ? try? await cloud.read(candidate.txtURL) : nil
             // Record before delete: closes the crash window (see type comment).
             if mode == .full {
                 // The triage entry's mdRelativePath is what lets a late-arriving
@@ -239,15 +257,23 @@ final class RelayProcessor {
 
         // Audio of a meeting's transcript part joins the meeting note, wherever
         // later summaries renamed or moved it, and the note's footer lists it.
-        if let meeting = meetingLedger.entry(relayFilename: pairedTxt),
-           let note = MeetingFiler.locateNote(meetingId: meeting.meetingId, recordedPath: meeting.noteRelativePath, in: folder) {
+        var meetingNote: URL?
+        let meeting = meetingLedger.entry(relayFilename: pairedTxt)
+        if let meeting {
+            do {
+                meetingNote = try await locate(meeting.meetingId, recordedPath: meeting.noteRelativePath, for: name, in: folder)
+            } catch {
+                return fail(name, error.localizedDescription)
+            }
+        }
+        if let meeting, let note = meetingNote {
             let result = await meetingFiler.attachAudio(url, toNote: note, in: folder)
             switch result.outcome {
             case .success:
                 Self.log.info("filed late meeting audio into \(note.lastPathComponent, privacy: .public)")
                 var updated = meeting
                 updated.noteRelativePath = CaptureContract.relativePath(of: note, in: folder)
-                updated.noteHash = MeetingFiler.fileHash(note)
+                updated.noteHash = try? await meetingFiler.hash(of: note)
                 meetingLedger.upsert(updated)
                 ledger.record(relayFilename: name)
                 await removeRelayFile(url)
@@ -335,7 +361,7 @@ final class RelayProcessor {
 
         let data: Data
         do {
-            data = try Data(contentsOf: candidate.txtURL)
+            data = try await cloud.read(candidate.txtURL)
         } catch {
             fail(name, error.localizedDescription)
             return
@@ -346,7 +372,12 @@ final class RelayProcessor {
 
         let id = header.meetingId
         let entry = meetingLedger.entry(meetingId: id)
-        let existingNote = MeetingFiler.locateNote(meetingId: id, recordedPath: entry?.noteRelativePath, in: folder)
+        let existingNote: URL?
+        do {
+            existingNote = try await locate(id, recordedPath: entry?.noteRelativePath, for: name, in: folder)
+        } catch {
+            return fail(name, error.localizedDescription)
+        }
         let hash = MeetingLedger.hash(of: data)
 
         let drain: Bool
@@ -376,7 +407,7 @@ final class RelayProcessor {
                 relayFilenames: [], appliedSummaryHashes: [], updatedAt: clock())
             if let note = existingNote {
                 updated.noteRelativePath = CaptureContract.relativePath(of: note, in: folder)
-                if audioAttached { updated.noteHash = MeetingFiler.fileHash(note) }
+                if audioAttached { updated.noteHash = try? await meetingFiler.hash(of: note) }
             }
             if !updated.relayFilenames.contains(name) { updated.relayFilenames.append(name) }
             meetingLedger.upsert(updated)
@@ -394,7 +425,13 @@ final class RelayProcessor {
         }
 
         let capturedAt = RelayWatcher.parseRelayTimestamp(name) ?? clock()
-        let keepEdits = Self.userEdited(existingNote, entry: entry)
+        let keepEdits: Bool
+        do {
+            if let existingNote { try meetingFiler.requireHere(existingNote) }
+            keepEdits = try await userEdited(existingNote, entry: entry)
+        } catch {
+            return fail(name, error.localizedDescription)
+        }
         let result = await meetingFiler.write(
             meeting,
             rawText: text,
@@ -427,7 +464,7 @@ final class RelayProcessor {
                 meetingId: id, noteRelativePath: "", part: header.part,
                 relayFilenames: [], appliedSummaryHashes: [], updatedAt: clock())
             updated.noteRelativePath = CaptureContract.relativePath(of: url, in: folder)
-            updated.noteHash = MeetingFiler.fileHash(url)
+            updated.noteHash = try? await meetingFiler.hash(of: url)
             updated.part = header.part
             if !updated.relayFilenames.contains(name) { updated.relayFilenames.append(name) }
             if header.part == .summary {
@@ -465,9 +502,17 @@ final class RelayProcessor {
     /// True when the meeting note on disk differs from what the app last
     /// wrote: the user edited it. Unknown (no hash recorded) counts as not
     /// edited, so pre-1.0.126 meetings keep the old replace behavior.
-    private static func userEdited(_ note: URL?, entry: MeetingEntry?) -> Bool {
+    /// Throws when the note can't be read: then nobody knows, and it stays as
+    /// it is until it can.
+    private func userEdited(_ note: URL?, entry: MeetingEntry?) async throws -> Bool {
         guard let note, let recorded = entry?.noteHash else { return false }
-        return MeetingFiler.fileHash(note) != recorded
+        return try await meetingFiler.hash(of: note) != recorded
+    }
+
+    private func locate(_ meetingId: String, recordedPath: String?, for name: String, in folder: URL) async throws -> URL? {
+        try await meetingFiler.locateNote(
+            meetingId: meetingId, recordedPath: recordedPath, in: folder,
+            patient: (failureCounts[name] ?? 0) < Self.triesForEarlierMeetings)
     }
 
     // MARK: - Helpers

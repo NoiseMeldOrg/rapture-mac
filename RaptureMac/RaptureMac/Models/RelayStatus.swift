@@ -11,6 +11,6 @@ enum RelayStatus: Equatable, Sendable {
     case waitingForFolder
     /// The relay folder exists and scans are running.
     case watching
-    /// iCloud placeholders are present that have not finished downloading.
+    /// iCloud lists files here that it has not delivered yet.
     case waitingForDownload(count: Int)
 }

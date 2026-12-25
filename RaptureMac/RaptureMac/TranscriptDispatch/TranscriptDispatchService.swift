@@ -37,6 +37,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
     private let appState: AppState
     private let ledger: TranscriptDispatchLedger
     private let launcher: any TranscriptSessionLaunching
+    private let cloud: CloudFiles
     private let clock: @Sendable () -> Date
 
     private var pollTask: Task<Void, Never>?
@@ -53,11 +54,13 @@ final class TranscriptDispatchService: TranscriptDispatching {
         appState: AppState,
         ledger: TranscriptDispatchLedger,
         launcher: any TranscriptSessionLaunching,
+        cloud: CloudFiles = .live,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.appState = appState
         self.ledger = ledger
         self.launcher = launcher
+        self.cloud = cloud
         self.clock = clock
     }
 
@@ -238,6 +241,8 @@ final class TranscriptDispatchService: TranscriptDispatching {
     private func spawn(_ entry: TranscriptDispatchEntry, in pipelineFolder: URL) async {
         guard let folder = appState.settings.settings.outputFolder else { return }
         let noteURL = folder.appendingPathComponent(entry.noteRelativePath)
+        // In iCloud only: it was asked for, and the entry stays in the list.
+        guard (try? cloud.requireDelivered(noteURL)) != nil else { return }
         guard let text = await noteText(at: noteURL) else {
             fail(entry, message: "Its note wasn't found. It may have been moved or renamed.")
             return
@@ -313,12 +318,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
         return await noteText(at: folder.appendingPathComponent(entry.noteRelativePath))
     }
 
-    /// Reads must not block the main actor (dataless File-Provider files can
-    /// stall until download) — the enrichment/TriageProcessor discipline.
     private func noteText(at url: URL) async -> String? {
-        let data = try? await Task.detached(priority: .utility) {
-            try Data(contentsOf: url)
-        }.value
-        return data.map { String(decoding: $0, as: UTF8.self) }
+        (try? await cloud.read(url)).map { String(decoding: $0, as: UTF8.self) }
     }
 }

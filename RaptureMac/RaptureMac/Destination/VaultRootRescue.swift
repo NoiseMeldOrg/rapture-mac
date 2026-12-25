@@ -73,6 +73,9 @@ enum VaultRootRescue {
     }
 
     nonisolated static func hasCaptureHeader(_ url: URL) -> Bool {
+        // Not on this Mac: nobody knows whose it is, so nothing is offered, and
+        // looking at the menu must not download someone's notes.
+        guard !CloudFiles.live.isUndelivered(url) else { return false }
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: 1024) else { return false }

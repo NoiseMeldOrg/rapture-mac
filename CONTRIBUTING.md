@@ -170,7 +170,7 @@ The script will:
 7. Submit the DMG to Apple's notarization service (`xcrun notarytool submit --wait`).
 8. Staple the notarization ticket onto the DMG.
 9. Run `spctl --assess` and `xcrun stapler validate` for final sanity.
-10. **EdDSA-sign the DMG and append the `appcast.xml` entry** (`sign_update`) — the Sparkle feed that lets installed copies auto-update. Skipped with a warning if `sign_update` isn't on `PATH`.
+10. **EdDSA-sign the DMG and append the `appcast.xml` entry** (`sign_update`), the Sparkle feed that lets installed copies auto-update. The entry carries what the update window shows as "what's new": `Scripts/release_notes_html.py` takes it from `## [Unreleased]` in the CHANGELOG, without the **Internal** part. So write that section for users, in plain words, **before** the build. Skipped with a warning if `sign_update` isn't on `PATH`.
 11. Print the DMG path, size, and SHA-256.
 
 Notarization runs **twice** (once for the app, once for the DMG), so a release submits two `notarytool` jobs.

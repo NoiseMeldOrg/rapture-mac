@@ -45,7 +45,7 @@ In transit these captures are ordinary iCloud data moving between your devices, 
 
 The app can make exactly **three** kinds of outbound connection, and none of them collects anything about you:
 
-1. The optional **auto-update** check — it only *reads* public files from GitHub and sends no identifiers, no system profile, and no usage data. On by default, fully opt-out. Details in "Auto-update" below.
+1. The optional **auto-update** check, a few seconds after each start and once a day while the app is open. It only *reads* public files from GitHub and sends no identifiers, no system profile, and no usage data. On by default, fully opt-out. Details in "Auto-update" below.
 2. The opt-in **BYO-key AI engine** — only if you turned on AI triage, pasted your own Anthropic API key, and either chose Claude or Apple Intelligence isn't available. It sends capture text to Anthropic to classify it (see "AI triage" above); NoiseMeld receives nothing.
 3. The opt-in **link enrichment** fetches, only if you turned on link enrichment, and only to YouTube, the site a captured link points at, or, for X links, two X hosts (see "Link enrichment" above). URLs only, never note text; NoiseMeld receives nothing.
 
@@ -62,10 +62,11 @@ You can confirm the no-collection posture:
 
 Rapture can keep itself current using [Sparkle](https://sparkle-project.org), the standard open-source macOS updater. Besides the two opt-in features above (BYO-key AI, link enrichment), this is the only part of the app that uses the network.
 
-- **What it fetches:** the update feed at `https://raw.githubusercontent.com/NoiseMeldOrg/rapture-mac/main/appcast.xml`, and — only if you click **Install** — the new `.dmg` from this repo's GitHub Releases. Both are public files; fetching them tells GitHub roughly what loading the release page in a browser would (your IP, around when). Nothing about your captures, settings, or usage is involved.
-- **What it sends about you:** nothing. Sparkle's optional anonymous system-profiling is disabled (`SUEnableSystemProfiling = NO`) — no identifiers, no OS/hardware profile, no usage data.
+- **When it looks:** a few seconds after each start, and once a day while the app is open. If your Mac is offline at that moment, Rapture waits until macOS says there is a connection. Asking macOS that contacts nobody. While the setup or permission window is open, it does not look at all.
+- **What it fetches:** the update feed at `https://raw.githubusercontent.com/NoiseMeldOrg/rapture-mac/main/appcast.xml`, which also holds the "what's new" text, and the new `.dmg` from this repo's GitHub Releases. The `.dmg` is downloaded only if you click **Install Update**, or if you ticked "Automatically download and install updates in the future" in the update window. Both are public files; fetching them tells GitHub roughly what loading the release page in a browser would (your IP, around when). Nothing about your captures, settings, or usage is involved.
+- **What it sends about you:** nothing. The request names the app and its version, as every updater's does (`Rapture/1.0.153 Sparkle/2.9.3`). Sparkle's optional anonymous system-profiling is disabled (`SUEnableSystemProfiling = NO`): no identifiers, no OS/hardware profile, no usage data.
 - **Integrity:** every update must pass an **EdDSA signature** check against a public key baked into the app **and** Apple's notarization before it can install. A tampered, unsigned, or downgraded download is rejected.
-- **Your off switch:** **Settings > General > "Check for updates automatically."** On by default. Turn it off and the app makes **no** network connections on its own — you can still check manually, or ignore updates entirely and re-download from GitHub yourself.
+- **Your off switch:** **Settings > General > "Check for updates automatically."** On by default. Turn it off and Rapture never looks for an update by itself: not at start, not later, and no mark or window appears. **Check Now** still works when you click it, or you can ignore updates entirely and re-download from GitHub yourself.
 
 ## Permissions the app asks for
 

@@ -288,6 +288,10 @@ final class BatchProcessor {
         defer { settleSaveError() }
 
         for event in batch {
+            // An update is waiting: finish the note in hand, leave the rest.
+            // They stay above the watermark and are met again.
+            guard appState.work.acceptsNewWork else { break }
+
             // GUID-based dedup: iCloud sync delivers each logical message to chat.db
             // once per paired device, each with a different ROWID but the same
             // `message.guid`. Without this check, one Siri-dictated note becomes

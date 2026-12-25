@@ -7,6 +7,7 @@ struct RaptureMacApp: App {
     // (see AppSupportDirectory); the title marker makes it obvious which build is driven.
     static let settingsWindowTitle = AppSupportDirectory.isDebugContainer ? "Settings (Debug)" : "Settings"
 
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState: AppState
     @State private var pipeline: Pipeline
     @State private var updater: UpdaterController
@@ -14,8 +15,14 @@ struct RaptureMacApp: App {
     init() {
         let state = AppState()
         _appState = State(wrappedValue: state)
-        _pipeline = State(wrappedValue: Pipeline(appState: state))
-        _updater = State(wrappedValue: UpdaterController())
+        let pipeline = Pipeline(appState: state)
+        _pipeline = State(wrappedValue: pipeline)
+        let updates = UpdateCoordinator(work: state.work)
+        updates.isBusyWithPerson = { [weak state] in state?.openGuides.isEmpty == false || NSApp.modalWindow != nil }
+        updates.prepareForRestart = { [weak pipeline] in pipeline?.linkEnrichment.saveForRestart() }
+        updates.carryOn = { [weak pipeline] in pipeline?.linkEnrichment.resume() }
+        AppDelegate.updates = updates
+        _updater = State(wrappedValue: UpdaterController(updates: updates))
     }
 
     var body: some Scene {
@@ -24,12 +31,14 @@ struct RaptureMacApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(appState)
+                .environment(updater)
         } label: {
             MenuBarLabel(
                 start: { await pipeline.start() },
                 applyMessagesSetting: { await pipeline.applyMessagesSetting() }
             )
             .environment(appState)
+            .environment(updater)
         }
         .menuBarExtraStyle(.window)
 
@@ -46,6 +55,12 @@ struct RaptureMacApp: App {
         Window("Set Up Rapture", id: "setup") {
             SetupView()
                 .environment(appState)
+        }
+        .windowResizability(.contentSize)
+
+        Window("Updating Rapture", id: "updating") {
+            UpdateWaitView()
+                .environment(updater)
         }
         .windowResizability(.contentSize)
 
@@ -74,12 +89,15 @@ struct RaptureMacApp: App {
 /// app-launch hook — that's where we kick off `pipeline.start()`.
 private struct MenuBarLabel: View {
     @Environment(AppState.self) private var appState
+    @Environment(UpdaterController.self) private var updater
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     let start: @MainActor () async -> Void
     let applyMessagesSetting: @MainActor () async -> Void
 
     @State private var didStart = false
+    @State private var isUp = false
 
     var body: some View {
         iconView
@@ -89,6 +107,17 @@ private struct MenuBarLabel: View {
                 await start()
                 presentSetupIfNeeded()
                 presentPermissionsIfNeeded(appState.permissionState)
+                // Time for a window opened just now to be there.
+                try? await Task.sleep(for: .seconds(1))
+                isUp = true
+                startUpdatesIfFree()
+                // Someone may leave setup or a permission step open for days.
+                try? await Task.sleep(for: .seconds(60 * 60))
+                updater.startWhenReady(late: true)
+            }
+            .onChange(of: appState.openGuides) { startUpdatesIfFree() }
+            .onChange(of: updater.updates.phase) { _, phase in
+                Task { await showWaiting(phase) }
             }
             .onChange(of: appState.permissionState) { _, newValue in
                 presentPermissionsIfNeeded(newValue)
@@ -107,6 +136,8 @@ private struct MenuBarLabel: View {
         Group {
             if let systemSymbol = systemIconName {
                 Image(systemName: systemSymbol)
+            } else if updater.updates.readyVersion != nil {
+                Image(nsImage: UpdateMark.icon)
             } else {
                 Image("MenuBarIcon")
             }
@@ -124,7 +155,7 @@ private struct MenuBarLabel: View {
     }
 
     private var accessibilityStatus: String {
-        "Rapture: " + appState.statusLine.primary
+        "Rapture: " + ([appState.statusLine.primary] + [UpdateWords.line(updater.updates)].compactMap(\.self)).joined(separator: " ")
     }
 
     /// A new user, or one who is in the middle of setup (turning on Full Disk
@@ -151,5 +182,21 @@ private struct MenuBarLabel: View {
         ) else { return }
         NSApp.activate(ignoringOtherApps: true)
         openWindow(id: "permissions")
+    }
+
+    /// The first look for a new version waits for setup and permission steps:
+    /// its window must not land on top of them.
+    private func startUpdatesIfFree() {
+        guard isUp, appState.openGuides.isEmpty else { return }
+        updater.startWhenReady()
+    }
+
+    /// Says what the update waits for, unless it is over in a moment.
+    private func showWaiting(_ phase: UpdateCoordinator.Phase) async {
+        guard phase == .finishingWork else { return dismissWindow(id: "updating") }
+        try? await Task.sleep(for: .seconds(1))
+        guard updater.updates.phase == .finishingWork else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: "updating")
     }
 }

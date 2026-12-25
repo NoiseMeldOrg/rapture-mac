@@ -6,6 +6,7 @@ import SwiftUI
 /// words that say so.
 struct MenuBarView: View {
     @Environment(AppState.self) private var appState
+    @Environment(UpdaterController.self) private var updater
     @Environment(\.openWindow) private var openWindow
 
     /// Vaults and sync folders found on this Mac; re-read each time the menu opens.
@@ -18,6 +19,7 @@ struct MenuBarView: View {
 
         VStack(alignment: .leading, spacing: 10) {
             statusBlock(status: status)
+            UpdateLine(updater: updater, style: .menu)
             triageIntroNotice
             destinationNudge
             vaultRootRescueNotice

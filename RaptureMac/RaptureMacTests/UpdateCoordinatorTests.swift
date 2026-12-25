@@ -1,0 +1,220 @@
+import XCTest
+@testable import Rapture
+
+/// The rules for updates: a window on start and only a mark later, nothing on
+/// top of setup, nothing with the switch off, and a restart that waits for the
+/// work in hand and for nothing else.
+@MainActor
+final class UpdateCoordinatorTests: XCTestCase {
+
+    private var work: WorkInHand!
+    private var updates: UpdateCoordinator!
+    private var windows = 0
+    private var automatic = true
+    private var busyWithPerson = false
+    private var saved = 0
+    private var carriedOn = 0
+
+    override func setUp() async throws {
+        work = WorkInHand()
+        // Every pause ends at once, except the long one that guards a restart.
+        updates = UpdateCoordinator(work: work, sleep: { seconds in
+            if seconds >= UpdateCoordinator.restartPatience { try? await Task.sleep(for: .seconds(3_600)) } else { await Task.yield() }
+        })
+        windows = 0; automatic = true; busyWithPerson = false; saved = 0; carriedOn = 0
+        updates.showWindow = { [unowned self] in windows += 1 }
+        updates.checksAutomatically = { [unowned self] in automatic }
+        updates.isBusyWithPerson = { [unowned self] in busyWithPerson }
+        updates.prepareForRestart = { [unowned self] in saved += 1 }
+        updates.carryOn = { [unowned self] in carriedOn += 1 }
+    }
+
+    private func settle() async { for _ in 0..<40 { await Task.yield() } }
+
+    // MARK: - Window or mark
+
+    func testFoundOnStartOpensTheWindowAndMarksTheIcon() {
+        updates.found("1.0.200", secondsAfterStart: 5)
+        XCTAssertEqual(windows, 1)
+        XCTAssertEqual(updates.readyVersion, "1.0.200")
+        XCTAssertEqual(UpdateWords.line(updates), "A new version of Rapture is ready.")
+    }
+
+    func testFoundLaterIsOnlyAMark() {
+        updates.found("1.0.200", secondsAfterStart: nil)
+        XCTAssertEqual(windows, 0)
+        XCTAssertEqual(updates.readyVersion, "1.0.200")
+    }
+
+    func testAMacThatCameOnlineLateGetsAMark() {
+        updates.found("1.0.200", secondsAfterStart: UpdateCoordinator.startWindow + 1)
+        XCTAssertEqual(windows, 0)
+        XCTAssertNotNil(updates.readyVersion)
+    }
+
+    func testTheWindowWaitsForSetupAPermissionStepOrAQuestion() async {
+        busyWithPerson = true
+        updates.found("1.0.200", secondsAfterStart: 5)
+        await settle()
+        XCTAssertEqual(windows, 0, "never on top of it")
+        busyWithPerson = false
+        await settle()
+        XCTAssertEqual(windows, 1, "and once it is over, by itself")
+        updates.showWindowIfDue()
+        XCTAssertEqual(windows, 1, "one window, once")
+    }
+
+    func testLaterKeepsTheMarkAndSkipTakesItAway() {
+        updates.found("1.0.200", secondsAfterStart: 5)
+        updates.chose(.later, version: "1.0.200")
+        XCTAssertEqual(updates.readyVersion, "1.0.200")
+        updates.chose(.skip, version: "1.0.200")
+        XCTAssertNil(updates.readyVersion)
+        XCTAssertNil(UpdateWords.line(updates))
+    }
+
+    func testAVersionThatIsGoneTakesTheMarkWithIt() {
+        updates.found("1.0.200", secondsAfterStart: nil)
+        updates.nothingNew()
+        XCTAssertNil(updates.readyVersion)
+    }
+
+    // MARK: - The switch
+
+    func testWithTheSwitchOffThereIsNoWindowAndNoMark() {
+        automatic = false
+        updates.found("1.0.200", secondsAfterStart: 5)
+        XCTAssertEqual(windows, 0)
+        XCTAssertNil(updates.readyVersion)
+        // Check Now still shows Sparkle's own window; Later leaves no mark.
+        updates.chose(.later, version: "1.0.200")
+        XCTAssertNil(updates.readyVersion)
+    }
+
+    func testSwitchingOffRemovesTheMarkAndTheWindowThatWasDue() async {
+        busyWithPerson = true
+        updates.found("1.0.200", secondsAfterStart: 5)
+        automatic = false
+        updates.automaticChecksChanged(on: false)
+        busyWithPerson = false
+        await settle()
+        XCTAssertEqual(windows, 0)
+        XCTAssertNil(updates.readyVersion)
+    }
+
+    // MARK: - The restart
+
+    func testWithNothingInHandItRestartsAtOnce() {
+        var installed = 0
+        XCTAssertFalse(updates.holdRestart { installed += 1 }, "Sparkle goes on by itself")
+        XCTAssertEqual(installed, 0)
+        XCTAssertEqual(updates.phase, .restarting)
+        XCTAssertFalse(work.acceptsNewWork, "nothing starts in the last moment")
+    }
+
+    func testBusyThenIdle() async {
+        work.begin(.notes)
+        work.begin(.transcript)
+        var installed = 0
+        XCTAssertTrue(updates.holdRestart { installed += 1 })
+        XCTAssertEqual(updates.phase, .finishingWork)
+        XCTAssertEqual(UpdateWords.line(updates), "Rapture will update as soon as it finishes saving your notes.")
+        XCTAssertFalse(work.acceptsNewWork)
+        XCTAssertEqual(saved, 1, "what can go on later is on disk")
+
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual(installed, 0, "the transcript is still running")
+        work.end(.transcript)
+        await settle()
+        XCTAssertEqual(installed, 1)
+        XCTAssertEqual(updates.phase, .restarting)
+        await settle()
+        XCTAssertEqual(installed, 1, "once")
+    }
+
+    func testAFolderMoveStartedDuringTheWaitIsFinishedToo() async {
+        work.begin(.notes)
+        var installed = 0
+        _ = updates.holdRestart { installed += 1 }
+        work.end(.notes)
+        work.begin(.folderMove) // in the same moment, before the waiter wakes
+        await settle()
+        XCTAssertEqual(installed, 0)
+        work.end(.folderMove)
+        await settle()
+        XCTAssertEqual(installed, 1)
+    }
+
+    func testAnUpdateThatFailsPutsEverythingBackToWork() async {
+        work.begin(.notes)
+        var installed = 0
+        _ = updates.holdRestart { installed += 1 }
+        updates.goBackToWork()
+        XCTAssertTrue(work.acceptsNewWork)
+        XCTAssertEqual(updates.phase, .idle)
+        XCTAssertEqual(carriedOn, 1)
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual(installed, 0, "the old wait is over")
+        updates.goBackToWork()
+        XCTAssertEqual(carriedOn, 1, "said twice, done once")
+    }
+
+    func testARestartThatNeverComesDoesNotStopTheNotes() async {
+        updates = UpdateCoordinator(work: work, sleep: { _ in await Task.yield() })
+        updates.carryOn = { [unowned self] in carriedOn += 1 }
+        _ = updates.holdRestart {}
+        XCTAssertFalse(work.acceptsNewWork)
+        await settle()
+        XCTAssertTrue(work.acceptsNewWork, "after its patience runs out")
+        XCTAssertEqual(carriedOn, 1)
+        XCTAssertTrue(updates.installsOnQuit, "the installer may still be waiting for a quit")
+    }
+
+    // MARK: - Quitting
+
+    func testAnOrdinaryQuitIsNeverHeld() {
+        work.begin(.notes)
+        XCTAssertFalse(updates.holdQuit {})
+    }
+
+    func testAQuitThatInstallsAnUpdateWaitsForTheNoteInHand() async {
+        updates.willInstallOnQuit("1.0.200")
+        XCTAssertFalse(updates.holdQuit {}, "nothing in hand")
+        work.begin(.notes)
+        var mayGo = 0
+        XCTAssertTrue(updates.holdQuit { mayGo += 1 })
+        await settle()
+        XCTAssertEqual(mayGo, 0)
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual(mayGo, 1)
+    }
+
+    func testAQuitDuringTheWaitDoesNotAlsoRestart() async {
+        work.begin(.notes)
+        var installed = 0, mayGo = 0
+        _ = updates.holdRestart { installed += 1 }
+        XCTAssertTrue(updates.holdQuit { mayGo += 1 })
+        work.end(.notes)
+        await settle()
+        XCTAssertEqual([installed, mayGo], [0, 1])
+    }
+
+    // MARK: - Under tests
+
+    func testTheUpdaterIsInertHere() {
+        let updater = UpdaterController(updates: updates)
+        updater.startWhenReady()
+        updater.showUpdate()
+        updater.automaticallyChecksForUpdates = true
+        XCTAssertFalse(updater.automaticallyChecksForUpdates)
+        XCTAssertFalse(updater.canCheckForUpdates)
+        XCTAssertNil(updater.lastUpdateCheckDate)
+    }
+
+    func testWords() {
+        for text in [UpdateWords.ready, UpdateWords.finishing, UpdateWords.restarting] { PlainWords.check(text) }
+    }
+}

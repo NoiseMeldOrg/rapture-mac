@@ -82,6 +82,8 @@ final class TriageProcessor {
         let total = batch.candidates.count
         var done = 0
         for candidate in batch.candidates {
+            // An update is waiting: the rest stay in the folder until after it.
+            guard appState.work.acceptsNewWork else { break }
             // Never overwrite a mid-drain mode flip: the watcher posts .off exactly
             // once (its dedup won't re-post), so clobbering it here would leave the
             // UI claiming the engine is active after the user disabled it.
@@ -136,9 +138,7 @@ final class TriageProcessor {
         // is the entire body and must not start on the main actor.
         let data: Data
         do {
-            data = try await Task.detached(priority: .utility) {
-                try Data(contentsOf: sourceURL)
-            }.value
+            data = try await PatientRead.data(at: sourceURL)
         } catch {
             fail(name: name, reason: "“\(name)” couldn't be opened. \(NoteWords.sentence(error.localizedDescription))")
             return

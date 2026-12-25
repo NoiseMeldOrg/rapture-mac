@@ -22,6 +22,8 @@ struct PermissionsView: View {
         .padding(24)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
+        .onAppear { appState.openGuides.insert(.permission) }
+        .onDisappear { appState.openGuides.remove(.permission) }
         .onChange(of: appState.permissionState) { _, newValue in
             if newValue == .ok || newValue == .notNeeded, appState.automationPermissionState != .required {
                 dismissWindow(id: "permissions")

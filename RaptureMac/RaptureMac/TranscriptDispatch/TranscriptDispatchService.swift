@@ -41,6 +41,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
 
     private var pollTask: Task<Void, Never>?
     private var cooldownUntil: Date?
+    @ObservationIgnored private var holdsWork = false
     /// The queued entry (and reason) the last "waiting" log line was written
     /// for, so a parked queue logs once, not once per 15-second tick.
     @ObservationIgnored private var lastParkedLogKey: String?
@@ -148,6 +149,9 @@ final class TranscriptDispatchService: TranscriptDispatching {
             await resolveInFlight(inFlight)
             return
         }
+        // A session that was started is followed to its end above. A new one
+        // would hold up an update that is waiting; it stays in the list.
+        guard appState.work.acceptsNewWork else { return }
         if let until = cooldownUntil {
             guard clock() >= until else { return }
             cooldownUntil = nil
@@ -192,6 +196,21 @@ final class TranscriptDispatchService: TranscriptDispatching {
         }
     }
 
+    /// The session's process is work in hand from just before it starts until
+    /// its outcome is recorded: quitting would leave it running on its own,
+    /// with nobody to note that it finished.
+    private func holdWork() {
+        guard !holdsWork else { return }
+        holdsWork = true
+        appState.work.begin(.transcript)
+    }
+
+    private func releaseWork() {
+        guard holdsWork else { return }
+        holdsWork = false
+        appState.work.end(.transcript)
+    }
+
     private func resolveInFlight(_ entry: TranscriptDispatchEntry) async {
         if let text = await noteText(for: entry), TranscriptDispatch.containsTranscriptMarker(text) {
             launcher.terminate()
@@ -201,6 +220,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
             }
             appState.transcriptDispatchLastError = nil
             cooldownUntil = nil
+            releaseWork()
             Self.log.info("transcript landed for \(entry.fingerprint, privacy: .public)")
             return
         }
@@ -233,6 +253,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
         // entry that reconciliation flips to a visible `failed` — never two
         // live sessions for one video (at-most-once beats at-least-once here;
         // the retry path is one click).
+        holdWork()
         ledger.update(fingerprint: entry.fingerprint) {
             $0.status = .dispatched
             $0.dispatchedAt = clock()
@@ -267,6 +288,7 @@ final class TranscriptDispatchService: TranscriptDispatching {
         }
         appState.transcriptDispatchLastError = "The last video wasn't transcribed. \(NoteWords.sentence(message))"
         cooldownUntil = clock().addingTimeInterval(Self.failureCooldown)
+        releaseWork()
         Self.log.warning("dispatch failed for \(entry.fingerprint, privacy: .public): \(message, privacy: .public)")
     }
 

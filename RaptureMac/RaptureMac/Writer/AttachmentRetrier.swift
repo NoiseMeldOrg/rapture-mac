@@ -62,7 +62,11 @@ final class AttachmentRetrier {
             for delay in ahead {
                 await self.sleep(max(0, delay - waited))
                 waited = delay
+                // An update is waiting: this try is saved and made after it.
+                while !self.appState.work.acceptsNewWork, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
                 guard !Task.isCancelled else { return }
+                self.appState.work.begin(.notes)
+                defer { self.appState.work.end(.notes) }
                 remaining = await self.attempt(noteURL: noteURL, attachments: remaining)
                 if remaining.isEmpty { break }
                 self.persist(PendingAttachmentRetry(notePath: entry.notePath, attachments: remaining, firstAt: entry.firstAt))

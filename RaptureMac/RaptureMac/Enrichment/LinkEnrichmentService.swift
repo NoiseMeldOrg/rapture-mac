@@ -9,8 +9,10 @@ import OSLog
 /// Strictly best-effort: the note is always already filed and complete before
 /// a job exists. Quiet failure — brief retries, then silent give-up; trouble
 /// surfaces only via `AppState.enrichmentLastError` (Settings), never the menu
-/// bar. No persisted queue and no backfill: an app quit mid-job leaves the
-/// note unenriched, by design (the "arrival window" is the job's lifetime).
+/// bar. No backfill: an app quit mid-job leaves the note unenriched, by design
+/// (the "arrival window" is the job's lifetime). An update is not a quit: the
+/// attempt in hand finishes, and the rest of the queue is saved for the restart
+/// (`saveForRestart`) and goes on right after it.
 @Observable
 @MainActor
 final class LinkEnrichmentService: LinkEnriching {
@@ -53,7 +55,10 @@ final class LinkEnrichmentService: LinkEnriching {
     private let retrySpacing: [TimeInterval]
     private let sleeper: @Sendable (TimeInterval) async -> Void
 
-    private(set) var queue: [Job] = []
+    private(set) var queue: [Job] = [] {
+        didSet { saveQueue() }
+    }
+    @ObservationIgnored private var savesQueue = false
     private var workerTask: Task<Void, Never>?
     private var consecutiveTransportFailures = 0
     private var cooldownUntil: Date?
@@ -78,6 +83,42 @@ final class LinkEnrichmentService: LinkEnriching {
         self.clock = clock
         self.retrySpacing = retrySpacing
         self.sleeper = sleeper
+    }
+
+    // MARK: - An update is about to restart the app
+
+    /// Keeps the queue on disk from now on. The attempt in hand goes on; the
+    /// worker stops at its next step because no new work is taken.
+    func saveForRestart() {
+        savesQueue = true
+        saveQueue()
+    }
+
+    /// After the restart, or when the update did not happen after all.
+    func resume() {
+        savesQueue = false
+        let saved = appState.state.state.pendingLinkJobs
+        if !saved.isEmpty { appState.state.update { $0.pendingLinkJobs = [] } }
+        // Switched off in the meantime: nothing may be fetched.
+        guard appState.settings.settings.linkEnrichmentEnabled else { return }
+        for job in saved where !queue.contains(where: { $0.fingerprint == job.fingerprint }) {
+            guard let type = CaptureType(rawValue: job.type) else { continue }
+            queue.append(Job(
+                fingerprint: job.fingerprint,
+                echo: LinkNoteEcho(type: type, rawMedia: job.rawMedia, capturedAt: job.capturedAt),
+                noteRelativePaths: job.noteRelativePaths))
+        }
+        if !queue.isEmpty { ensureWorker() }
+    }
+
+    private func saveQueue() {
+        guard savesQueue else { return }
+        let jobs = queue.map {
+            PendingLinkJob(
+                fingerprint: $0.fingerprint, type: $0.echo.type.rawValue, rawMedia: $0.echo.rawMedia,
+                capturedAt: $0.echo.capturedAt, noteRelativePaths: $0.noteRelativePaths)
+        }
+        appState.state.update { $0.pendingLinkJobs = jobs }
     }
 
     func stop() {
@@ -121,7 +162,7 @@ final class LinkEnrichmentService: LinkEnriching {
 
     private func drain() async {
         defer { workerTask = nil }
-        while !queue.isEmpty, !Task.isCancelled {
+        while !queue.isEmpty, !Task.isCancelled, appState.work.acceptsNewWork {
             if let until = cooldownUntil {
                 let wait = until.timeIntervalSince(clock())
                 if wait > 0 { await sleeper(wait) }
@@ -136,13 +177,15 @@ final class LinkEnrichmentService: LinkEnriching {
     /// it; leftovers that arrive after the mutation pass re-enqueue and hit the
     /// ledger (zero fetch).
     private func processHead() async {
-        guard let job = queue.first else { return }
+        // Here and after every pause below: no new attempt once an update waits.
+        guard appState.work.acceptsNewWork, let job = queue.first else { return }
 
         // Dedup: a live ledger entry means the artifact already exists — no
         // fetch. If the recorded artifact was user-deleted, fall through to a
         // fresh fetch and refresh the entry.
         if let entry = ledger.entry(fingerprint: job.fingerprint) {
             let outcome = await mutateWithDeferrals(job: job, mode: .dedup(entry))
+            if outcome == .leftForLater { return }
             if outcome != .artifactMissing {
                 finishHead(servicedCount: job.noteRelativePaths.count)
                 return
@@ -150,12 +193,15 @@ final class LinkEnrichmentService: LinkEnriching {
         }
 
         while true {
+            guard appState.work.acceptsNewWork else { return }
             let fetched: FetchedLinkContent
             do {
                 let currentFetcher = fetcher
                 let echo = queue.first?.echo ?? job.echo
-                fetched = try await AITriageService.withTimeout(Self.attemptTimeout) {
-                    try await Self.fetch(echo: echo, fetcher: currentFetcher)
+                fetched = try await appState.work.during(.links) {
+                    try await AITriageService.withTimeout(Self.attemptTimeout) {
+                        try await Self.fetch(echo: echo, fetcher: currentFetcher)
+                    }
                 }
             } catch {
                 // stop() may have cleared the queue while the fetch was in flight.
@@ -178,7 +224,9 @@ final class LinkEnrichmentService: LinkEnriching {
 
             guard !queue.isEmpty else { return }
             consecutiveTransportFailures = 0
+            // Follows the fetch without a gap, so it is still the same work.
             let outcome = await mutateWithDeferrals(job: queue.first ?? job, mode: .fresh(fetched))
+            if outcome == .leftForLater { return }
             if outcome == .done {
                 appState.enrichmentLastError = nil
             }
@@ -276,15 +324,19 @@ final class LinkEnrichmentService: LinkEnriching {
         case dropped
         /// Ledger entry's artifact no longer exists — re-fetch.
         case artifactMissing
+        /// An update is waiting: the job stays in the saved queue.
+        case leftForLater
     }
 
     private func mutateWithDeferrals(job: Job, mode: MutateMode) async -> MutateOutcome {
         let deferralStart = clock()
         while true {
-            let outcome = await mutate(job: queue.first ?? job, mode: mode)
+            let outcome = await appState.work.during(.links) { await mutate(job: queue.first ?? job, mode: mode) }
             guard outcome == .deferred else { return outcome }
             guard clock().timeIntervalSince(deferralStart) < Self.deferBudget else { return .dropped }
+            guard appState.work.acceptsNewWork else { return .leftForLater }
             await sleeper(Self.deferRetryInterval)
+            guard appState.work.acceptsNewWork else { return .leftForLater }
         }
     }
 

@@ -95,10 +95,10 @@ final class DestinationMonitor {
 
         guard check != .volumeAbsent, !spool.isEmpty else { return }
         let settings = appState.settings.settings
-        guard !settings.paused, !appState.isRelocating else { return }
+        guard !settings.paused, !appState.isRelocating, appState.work.acceptsNewWork else { return }
         if let last = lastFlushFailureAt, clock().timeIntervalSince(last) < Self.flushRetryBackoff { return }
 
-        await flush()
+        await appState.work.during(.notes) { await flush() }
     }
 
     private func flush() async {
@@ -112,6 +112,8 @@ final class DestinationMonitor {
             else { return }
 
             for item in spool.items() {
+                // An update is waiting: the rest stay here until after it.
+                guard appState.work.acceptsNewWork else { break }
                 // Crash resume: filed before a crash but never removed — drain only.
                 if ledger.contains(itemName: item.name) {
                     spool.remove(item)

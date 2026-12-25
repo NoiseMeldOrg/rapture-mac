@@ -65,7 +65,7 @@ final class UIPictureTests: XCTestCase {
             ai: AITriageService(appState: app, appleEngine: engine),
             transcripts: TranscriptDispatchService(
                 appState: app, ledger: TranscriptDispatchLedger(stateStore: app.state), launcher: FakeTranscriptSessionLauncher()),
-            updater: UpdaterController())
+            updater: UpdaterController(updates: UpdateCoordinator(work: app.work)))
     }
 
     private func note(_ name: String) throws -> URL {

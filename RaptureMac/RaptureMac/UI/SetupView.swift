@@ -40,7 +40,9 @@ struct SetupView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .task { NSApp.activate(ignoringOtherApps: true) }
+        .onAppear { appState.openGuides.insert(.setup) }
         .onDisappear {
+            appState.openGuides.remove(.setup)
             SetupFlow.close(appState: appState, openedSystemSettings: openedSystemSettings)
         }
     }

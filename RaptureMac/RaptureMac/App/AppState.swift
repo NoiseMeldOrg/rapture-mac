@@ -37,6 +37,11 @@ final class AppState {
     /// so its next step can say that it worked. Transient.
     var setupCameBackAfterRestart = false
 
+    /// Windows that lead the person through something. An update never opens
+    /// its window on top of one. Transient.
+    enum Guide: Hashable { case setup, permission }
+    var openGuides: Set<Guide> = []
+
     /// Local, human-readable history of what the app did (see `ActivityLog`).
     let activity: ActivityLog
 
@@ -109,6 +114,9 @@ final class AppState {
     /// tests inject a fake. Construction is inert — no keychain I/O until a
     /// method runs.
     let credentials: any CredentialStore
+
+    /// What the app is in the middle of; an update waits for it.
+    let work = WorkInHand()
 
     /// Serializes capture writes against an output-folder relocation. See `CaptureGate`.
     let captureGate = CaptureGate()
@@ -227,7 +235,8 @@ final class AppState {
         let container = offer.root.appendingPathComponent(containerName, isDirectory: true)
         isRelocating = true
         relocationStatus = .inProgress
-        defer { isRelocating = false }
+        work.begin(.folderMove)
+        defer { isRelocating = false; work.end(.folderMove) }
         return await captureGate.withLock {
             do {
                 let renames = try await Task.detached(priority: .userInitiated) {
@@ -350,6 +359,8 @@ final class AppState {
 
         isRelocating = true
         relocationStatus = .inProgress
+        work.begin(.folderMove)
+        defer { work.end(.folderMove) }
 
         await captureGate.withLock {
             do {

@@ -126,6 +126,8 @@ final class Pipeline {
         // Transcript dispatch drain loop; no FDA, no networking of its own
         // (spawns the user's local claude CLI at most).
         transcriptDispatch.start()
+        // Links an update left for after its restart.
+        linkEnrichment.resume()
         await applyMessagesSetting()
     }
 
@@ -246,9 +248,13 @@ final class Pipeline {
         relayConsumerTask = Task { [weak self] in
             for await batch in stream {
                 guard let self else { break }
+                // Skipped, not lost: each scan reports everything still there.
+                guard self.appState.work.acceptsNewWork else { continue }
                 // Setup may still be open. A note never waits for its answer.
                 self.appState.settings.ensureDefaultOutputFolder()
-                await self.relayProcessor?.process(batch: batch)
+                await self.appState.work.during(.notes) {
+                    await self.relayProcessor?.process(batch: batch)
+                }
             }
         }
     }
@@ -289,7 +295,10 @@ final class Pipeline {
         triageConsumerTask = Task { [weak self] in
             for await batch in stream {
                 guard let self else { break }
-                await self.triageProcessor?.process(batch: batch)
+                guard self.appState.work.acceptsNewWork else { continue }
+                await self.appState.work.during(.notes) {
+                    await self.triageProcessor?.process(batch: batch)
+                }
             }
         }
     }
@@ -438,9 +447,13 @@ final class Pipeline {
         consumerTask = Task { [weak self] in
             for await batch in stream {
                 guard let self, run == self.messagesRun else { break }
+                // Skipped, not lost: the watermark stays, so the next poll (or
+                // the first one after an update) reports the same texts.
+                guard self.appState.work.acceptsNewWork else { continue }
                 self.appState.settings.ensureDefaultOutputFolder()
-                await self.batchProcessor?.process(batch: batch)
-                _ = self
+                await self.appState.work.during(.notes) {
+                    await self.batchProcessor?.process(batch: batch)
+                }
             }
         }
     }

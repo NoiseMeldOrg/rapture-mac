@@ -7,6 +7,7 @@ struct UpdatesSection: View {
 
     var body: some View {
         Section {
+            UpdateLine(updater: updater, style: .settings)
             if updater.isConfigured {
                 Toggle("Check for updates automatically", isOn: Binding(
                     get: { updater.automaticallyChecksForUpdates },

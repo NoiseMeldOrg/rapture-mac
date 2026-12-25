@@ -117,6 +117,8 @@ final class RelayProcessor {
         let mode = settings.triageMode
         let peeked = batch.candidates.map { ($0, MeetingMarker.peek(fileAt: $0.txtURL)) }
         for (candidate, meeting) in Self.meetingOrdered(peeked, modifiedAt: Self.modificationDate(of:)) {
+            // An update is waiting: the rest stay in iCloud until after it.
+            guard appState.work.acceptsNewWork else { return }
             if let meeting {
                 await processMeeting(candidate, header: meeting, folder: folder, mode: mode)
             } else {
@@ -124,6 +126,7 @@ final class RelayProcessor {
             }
         }
         for orphanURL in batch.orphanAudio {
+            guard appState.work.acceptsNewWork else { return }
             await processOrphanAudio(orphanURL, folder: folder)
         }
     }

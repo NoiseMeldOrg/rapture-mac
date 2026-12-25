@@ -46,6 +46,8 @@ struct PersistedState: Codable, Sendable, Equatable {
     /// How far the first-run setup got. Nil for everyone who was using the app
     /// before setup existed: it never opens on its own for them.
     var setup: SetupProgress?
+    /// Links still to fetch when an update restarted the app. Empty otherwise.
+    var pendingLinkJobs: [PendingLinkJob]
 
     init(
         chatDbWatermark: Int64 = 0,
@@ -72,7 +74,8 @@ struct PersistedState: Codable, Sendable, Equatable {
         defaultDestinationNudgeDismissed: Bool = false,
         destinationChoicePending: Bool = false,
         vaultRootRescueDismissed: Bool = false,
-        setup: SetupProgress? = nil
+        setup: SetupProgress? = nil,
+        pendingLinkJobs: [PendingLinkJob] = []
     ) {
         self.chatDbWatermark = chatDbWatermark
         self.selfHandlesCacheTs = selfHandlesCacheTs
@@ -99,6 +102,7 @@ struct PersistedState: Codable, Sendable, Equatable {
         self.destinationChoicePending = destinationChoicePending
         self.vaultRootRescueDismissed = vaultRootRescueDismissed
         self.setup = setup
+        self.pendingLinkJobs = pendingLinkJobs
     }
 
     enum CodingKeys: String, CodingKey {
@@ -127,6 +131,7 @@ struct PersistedState: Codable, Sendable, Equatable {
         case destinationChoicePending
         case vaultRootRescueDismissed
         case setup
+        case pendingLinkJobs
     }
 
     init(from decoder: Decoder) throws {
@@ -159,6 +164,7 @@ struct PersistedState: Codable, Sendable, Equatable {
         // An unknown step or status (a newer build's, a hand edit) means "leave
         // this person alone", never a thrown error that would reset the file.
         self.setup = (try? c.decodeIfPresent(SetupProgress.self, forKey: .setup)) ?? nil
+        self.pendingLinkJobs = (try? c.decodeIfPresent([PendingLinkJob].self, forKey: .pendingLinkJobs)) ?? []
         if let records = try c.decodeIfPresent([ErrorRecord].self, forKey: .errorRecords) {
             self.errorRecords = records
         } else if let legacy = self.lastError, !legacy.isEmpty {

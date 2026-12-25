@@ -330,7 +330,14 @@ final class TriageProcessor {
         appState.recordError(message, source: .triage)
     }
 
+    /// Only when no other file is still failing.
     private func clearTriageError() {
+        if let folder = appState.settings.settings.outputFolder {
+            lastFailureAt = lastFailureAt.filter {
+                FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.key).path)
+            }
+        }
+        guard lastFailureAt.isEmpty else { return }
         appState.clearError(source: .triage)
         guard appState.triageLastError != nil else { return }
         appState.triageLastError = nil

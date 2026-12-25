@@ -118,11 +118,9 @@ private struct MenuBarLabel: View {
     /// while the menu says something is wrong (an error used to show only
     /// inside the menu).
     private var systemIconName: String? {
-        // Before the first launch check finishes the state is .unknown; that
-        // is not a problem to flag yet.
-        if appState.permissionState == .unknown { return nil }
         let line = appState.statusLine
-        return line.kind == .capturing ? nil : line.iconName
+        // Before the first launch check finishes there is no problem to flag.
+        return line.kind == .capturing || line.kind == .starting ? nil : line.iconName
     }
 
     private var accessibilityStatus: String {

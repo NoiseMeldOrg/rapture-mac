@@ -172,7 +172,7 @@ struct MenuBarView: View {
     private func statusTint(_ kind: MenuBarStatus.Kind) -> Color {
         switch kind {
         case .capturing: return .green
-        case .paused: return .secondary
+        case .paused, .starting: return .secondary
         default: return .orange
         }
     }
@@ -190,9 +190,6 @@ struct MenuBarView: View {
         var result: [String] = []
         if appState.queuedCaptureCount > 0 {
             result.append(MenuBarStatus.waitingDetail(queuedCount: appState.queuedCaptureCount))
-        }
-        if let since = appState.relayWaitingSince, Date().timeIntervalSince(since) >= Self.relayStuckWarning {
-            result.append(MenuBarStatus.stuckInICloud(minutes: Int(Date().timeIntervalSince(since) / 60)))
         }
         // Off unless the person asked for it in Settings → Advanced.
         if let backup = BackupHealthPresentation.menuWarning(
@@ -330,9 +327,6 @@ struct MenuBarView: View {
         }
         .contentShape(Rectangle())
     }
-
-    /// An iPhone note waiting this long for iCloud gets a menu warning.
-    static let relayStuckWarning: TimeInterval = 10 * 60
 
     /// Settings always opens on General from the menu, rather than on
     /// whichever tab was last left open.

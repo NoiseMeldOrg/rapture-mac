@@ -72,8 +72,9 @@ final class ProblemWordsTests: XCTestCase {
             BackupHealthPresentation.menuWarning(.atRisk(since: now.addingTimeInterval(-90_000), uncommitted: 1, unpushed: 0), enabled: true) ?? "",
         ]
         for status in [RelayStatus.off, .waitingForFolder, .watching, .waitingForDownload(count: 1), .waitingForDownload(count: 3)] {
-            all.append(RelayWords.status(status, waitingSince: nil).text)
-            all.append(RelayWords.status(status, waitingSince: now.addingTimeInterval(-3_600), now: now).text)
+            for notes in [MenuBarStatus.IPhoneNotes.fine, .stuck(minutes: 60), .cannotArrive] {
+                all.append(RelayWords.status(status, notes: notes).text)
+            }
         }
         for status in [AIEngineStatus.active(.apple), .active(.anthropic), .unavailable("Apple Intelligence is off, and no Claude key is saved.")] {
             all.append(AIWords.status(status)?.text ?? "")
@@ -85,13 +86,23 @@ final class ProblemWordsTests: XCTestCase {
         }
     }
 
-    func testAStuckNoteIsAProblemOnlyAfterAWhile() {
+    func testWhenNotesFromTheIPhoneAreAProblem() {
         let now = Date()
-        XCTAssertEqual(RelayWords.status(.waitingForDownload(count: 1), waitingSince: now.addingTimeInterval(-30), now: now).text,
-                       "1 note is on the way from iCloud.")
-        let stuck = RelayWords.status(.waitingForDownload(count: 1), waitingSince: now.addingTimeInterval(-900), now: now)
-        XCTAssertEqual(stuck.tone, .problem)
-        XCTAssertTrue(stuck.text.contains("15 minutes"))
+        func notes(_ relay: RelayStatus, waiting: TimeInterval? = nil, lastSaved: TimeInterval? = nil, both: Bool = false) -> MenuBarStatus.IPhoneNotes {
+            MenuBarStatus.iPhoneNotes(
+                relay: relay, waitingSince: waiting.map { now.addingTimeInterval(-$0) },
+                lastSaved: lastSaved.map { now.addingTimeInterval(-$0) }, usesMessagesToo: both, now: now)
+        }
+        let day: TimeInterval = 86_400
+        XCTAssertEqual(notes(.watching, waiting: 5_000), .fine)
+        XCTAssertEqual(notes(.waitingForDownload(count: 1), waiting: 30), .fine)
+        XCTAssertEqual(notes(.waitingForDownload(count: 1), waiting: 900), .stuck(minutes: 15))
+        XCTAssertEqual(notes(.waitingForFolder), .fine, "a new user has never sent one")
+        XCTAssertEqual(notes(.waitingForFolder, lastSaved: 60 * day), .cannotArrive, "it is their only way to send notes")
+        XCTAssertEqual(notes(.waitingForFolder, lastSaved: 2 * day, both: true), .cannotArrive)
+        XCTAssertEqual(notes(.waitingForFolder, lastSaved: 60 * day, both: true), .fine, "they stopped using the iPhone app")
+        XCTAssertEqual(RelayWords.status(.waitingForDownload(count: 1), notes: .fine).text, "1 note is on the way from iCloud.")
+        XCTAssertEqual(RelayWords.status(.waitingForDownload(count: 1), notes: .stuck(minutes: 15)).tone, .problem)
     }
 
     // MARK: - Small pieces

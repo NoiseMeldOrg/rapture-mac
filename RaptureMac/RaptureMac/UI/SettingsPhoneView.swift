@@ -54,7 +54,7 @@ struct SettingsPhoneView: View {
                 "The Rapture app on my iPhone",
                 help: "On your iPhone, open Rapture, then Settings > Destinations, and turn on Rapture Mac.",
                 isOn: appState.settings.binding(for: \.relayEnabled))
-            let relay = RelayWords.status(appState.relayStatus, waitingSince: appState.relayWaitingSince)
+            let relay = RelayWords.status(appState.relayStatus, notes: appState.iPhoneNotes)
             SettingStatus(tone: relay.tone, text: relay.text)
             if let error = appState.relayLastError {
                 SettingStatus(tone: .problem, text: error)
@@ -88,7 +88,12 @@ struct SettingsPhoneView: View {
 
 /// What the iPhone app's side of things is doing, in one line.
 enum RelayWords {
-    static func status(_ status: RelayStatus, waitingSince: Date?, now: Date = Date()) -> (tone: SettingStatus.Tone, text: String) {
+    static func status(_ status: RelayStatus, notes: MenuBarStatus.IPhoneNotes) -> (tone: SettingStatus.Tone, text: String) {
+        switch notes {
+        case .fine: break
+        case .stuck(let minutes): return (.problem, "A note hasn't arrived. \(MenuBarStatus.stuckInICloud(minutes: minutes))")
+        case .cannotArrive: return (.problem, "Notes from your iPhone can't reach this Mac. \(MenuBarStatus.turnOnICloudDrive)")
+        }
         switch status {
         case .off:
             return (.waiting, "Off. Notes from the iPhone app wait in iCloud until you turn this on.")
@@ -97,9 +102,6 @@ enum RelayWords {
         case .watching:
             return (.good, "Working.")
         case .waitingForDownload(let count):
-            if let since = waitingSince, now.timeIntervalSince(since) >= MenuBarView.relayStuckWarning {
-                return (.problem, MenuBarStatus.stuckInICloud(minutes: Int(now.timeIntervalSince(since) / 60)))
-            }
             return (.waiting, "\(NoteWords.count(count, "note is", "notes are")) on the way from iCloud.")
         }
     }

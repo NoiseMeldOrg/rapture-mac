@@ -4,12 +4,25 @@ import Foundation
 /// button that fixes it. The menu bar icon uses the same answer.
 ///
 /// Priority (highest first): setup not finished > nothing switched on > Full
-/// Disk Access > paused > notes drive missing > an error that stops notes >
-/// replies blocked > any other error > working. Anything that stops notes from
-/// being saved outranks anything that doesn't.
+/// Disk Access > the first check still running > paused > a note that couldn't
+/// be saved > notes drive missing > any other error that stops notes > notes
+/// from the iPhone app not arriving > replies blocked > any other error >
+/// working. Anything that stops notes from being saved outranks anything that
+/// doesn't, and "Working" is said only when nothing is known to be stuck.
 /// Pure so the order and the words can be unit-tested without a SwiftUI host.
 enum MenuBarStatus {
+    /// Notes from the iPhone app, as far as this Mac can tell.
+    enum IPhoneNotes: Equatable {
+        case fine
+        /// iCloud has had a note for this many minutes without delivering it.
+        case stuck(minutes: Int)
+        /// They arrived before, and now their iCloud folder is gone, as after
+        /// signing out of iCloud.
+        case cannotArrive
+    }
+
     enum Kind: Equatable {
+        case starting
         case capturing
         case setupUnfinished
         case nothingOn
@@ -17,6 +30,7 @@ enum MenuBarStatus {
         case fullDiskAccessNeeded
         case automationNeeded
         case destinationOffline
+        case iPhoneNotesStuck
         case error
     }
 
@@ -39,6 +53,7 @@ enum MenuBarStatus {
         errors: [ErrorRecord] = [],
         repliesOff: Bool = false,
         iPhoneAppOn: Bool = true,
+        iPhoneNotes: IPhoneNotes = .fine,
         setup: SetupProgress? = nil,
         hasReadMessagesBefore: Bool = false,
         hasSavedNotes: Bool = true
@@ -65,10 +80,19 @@ enum MenuBarStatus {
                 detail: "Notes you text yourself are not being saved. Turn on Full Disk Access to fix it.",
                 fix: .fullDiskAccess, iconName: warning)
         }
+        // Milliseconds at launch. Nothing is known yet, so nothing is claimed.
+        if permission == .unknown {
+            return Line(kind: .starting, primary: "Starting…", detail: nil, fix: nil, iconName: "ellipsis.circle")
+        }
         if paused {
             return Line(
                 kind: .paused, primary: "Paused.", detail: "New notes wait until you resume.",
                 fix: .resume, iconName: "pause.fill")
+        }
+        // Above the missing drive: "new notes are safe on this Mac" is not true
+        // while this Mac can't keep one either.
+        if let failed = errors.first(where: { $0.source == .capture && !$0.message.isEmpty }) {
+            return problem(failed, icon: warning)
         }
         if destinationOffline {
             return Line(
@@ -79,8 +103,21 @@ enum MenuBarStatus {
         if let urgent, ProblemWords.stopsNotes(urgent.source) {
             return problem(urgent, icon: warning)
         }
-        // With replies off, a blocked Messages permission changes nothing.
-        if automation == .required && !repliesOff {
+        switch iPhoneNotes {
+        case .fine:
+            break
+        case .stuck(let minutes):
+            return Line(
+                kind: .iPhoneNotesStuck, primary: "A note from your iPhone hasn't arrived.",
+                detail: stuckInICloud(minutes: minutes), fix: nil, iconName: warning)
+        case .cannotArrive:
+            return Line(
+                kind: .iPhoneNotesStuck, primary: "Notes from your iPhone can't reach this Mac.",
+                detail: turnOnICloudDrive, fix: nil, iconName: warning)
+        }
+        // With replies off, or without the Messages part, a blocked Messages
+        // permission changes nothing.
+        if automation == .required && !repliesOff && permission != .notNeeded {
             return Line(
                 kind: .automationNeeded, primary: "Notes are being saved, but Rapture can't text you back.",
                 detail: "Your Mac is blocking the “✅ Saved” replies.",
@@ -128,11 +165,42 @@ enum MenuBarStatus {
 
     /// A note from the iPhone that iCloud has not delivered.
     static func stuckInICloud(minutes: Int) -> String {
-        "A note from your iPhone has been stuck in iCloud for \(minutes) minutes. Open Rapture on your iPhone while it's on Wi-Fi."
+        "It has been stuck in iCloud for \(minutes) minutes. Open Rapture on your iPhone while it's on Wi-Fi."
+    }
+
+    static let turnOnICloudDrive = "On this Mac, open System Settings, click your name, then iCloud, and turn on iCloud Drive."
+
+    /// A note from the iPhone waiting this long for iCloud is stuck.
+    static let stuckAfter: TimeInterval = 10 * 60
+    /// Someone who also texts themselves may have stopped using the iPhone
+    /// app, so its missing folder is a problem only while they still used it.
+    static let recentlyUsed: TimeInterval = 30 * 24 * 60 * 60
+
+    static func iPhoneNotes(
+        relay: RelayStatus, waitingSince: Date?, lastSaved: Date?, usesMessagesToo: Bool, now: Date = Date()
+    ) -> IPhoneNotes {
+        switch relay {
+        case .off, .watching:
+            return .fine
+        case .waitingForDownload:
+            guard let waitingSince, now.timeIntervalSince(waitingSince) >= stuckAfter else { return .fine }
+            return .stuck(minutes: Int(now.timeIntervalSince(waitingSince) / 60))
+        case .waitingForFolder:
+            guard let lastSaved else { return .fine }
+            return usesMessagesToo && now.timeIntervalSince(lastSaved) > recentlyUsed ? .fine : .cannotArrive
+        }
     }
 }
 
 extension AppState {
+    /// The same answer for the menu and Settings → Phone.
+    var iPhoneNotes: MenuBarStatus.IPhoneNotes {
+        MenuBarStatus.iPhoneNotes(
+            relay: relayStatus, waitingSince: relayWaitingSince,
+            lastSaved: state.state.relayFiledRecords.map(\.filedAt).max(),
+            usesMessagesToo: settings.settings.readMessages)
+    }
+
     /// The status from everything the app knows right now. The menu and the
     /// menu bar icon both read this, so they can't disagree.
     var statusLine: MenuBarStatus.Line {
@@ -145,6 +213,7 @@ extension AppState {
             errors: errors,
             repliesOff: settings.settings.replyMode == .off,
             iPhoneAppOn: settings.settings.relayEnabled,
+            iPhoneNotes: iPhoneNotes,
             setup: state.state.setup,
             hasReadMessagesBefore: state.state.hasReadMessagesBefore,
             hasSavedNotes: state.state.lastCaptureAt != nil || activity.lastNote != nil

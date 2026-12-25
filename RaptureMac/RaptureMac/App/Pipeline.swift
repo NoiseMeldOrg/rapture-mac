@@ -87,6 +87,8 @@ final class Pipeline {
     /// waiting on the database when it was switched off sees that it is no
     /// longer current and does nothing.
     private var messagesRun = 0
+    /// Activity gets one line per outage; the error itself is renewed.
+    private var toldAboutUnreadableMessages = false
 
     /// The Messages database. Only tests pass another one.
     private let messagesDatabase: URL
@@ -407,6 +409,7 @@ final class Pipeline {
                 await MainActor.run { [weak self] in
                     guard self?.messagesRun == run else { return }
                     guard let error else {
+                        self?.toldAboutUnreadableMessages = false
                         appState.clearError(source: .messagesDatabase)
                         if appState.permissionState == .fullDiskAccessRequired {
                             appState.permissionState = .ok
@@ -422,7 +425,10 @@ final class Pipeline {
                         "Your Mac didn't let Rapture read your Messages.",
                         source: .messagesDatabase, technical: error.localizedDescription
                     )
-                    appState.activity.record(.warning, source: .iMessage, "Rapture can't read your Messages, so new texts are not being saved.")
+                    if self?.toldAboutUnreadableMessages == false {
+                        self?.toldAboutUnreadableMessages = true
+                        appState.activity.record(.warning, source: .iMessage, "Rapture can't read your Messages, so new texts are not being saved.")
+                    }
                 }
             }
         )

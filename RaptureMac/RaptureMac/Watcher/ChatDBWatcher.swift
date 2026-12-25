@@ -18,8 +18,9 @@ final class ChatDBWatcher {
     /// (five seconds) means capture has stopped.
     nonisolated static let failureReportThreshold = 5
 
-    /// `onHealth` receives nil when polling recovers and the error once polls
-    /// have failed `failureReportThreshold` times in a row. Before 1.0.126 a
+    /// `onHealth` receives nil when polling recovers, and the error once polls
+    /// have failed `failureReportThreshold` times in a row and every minute
+    /// after that. Before 1.0.126 a
     /// failing poll was only logged, and the menu bar kept saying "Capturing".
     func events(
         watermarkProvider: @escaping @Sendable () async -> Int64,
@@ -47,7 +48,9 @@ final class ChatDBWatcher {
                     if consecutiveFailures == 1 || consecutiveFailures % 60 == 0 {
                         Self.log.error("Poll failed (\(consecutiveFailures)x): \(error.localizedDescription, privacy: .public)")
                     }
-                    if consecutiveFailures == Self.failureReportThreshold {
+                    // Again each minute while it lasts, so dismissing the
+                    // problem never leaves the menu saying all is well.
+                    if consecutiveFailures == Self.failureReportThreshold || consecutiveFailures % 60 == 0 {
                         await onHealth(error)
                     }
                 }

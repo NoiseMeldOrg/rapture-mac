@@ -60,12 +60,18 @@ final class MenuBarStatusTests: XCTestCase {
         XCTAssertEqual(line.kind, .paused)
     }
 
-    func testAMissingDriveBeatsAnError() {
+    func testAMissingDriveBeatsAnOlderErrorFromElsewhere() {
         let line = MenuBarStatus.line(
-            permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 3, errors: [error(.capture)])
+            permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 3, errors: [error(.relay)])
         XCTAssertEqual(line.kind, .destinationOffline)
         XCTAssertEqual(line.primary, "Your notes drive isn't connected.")
         XCTAssertEqual(line.detail, "3 new notes are safe on this Mac and move over when you connect it.")
+    }
+
+    func testANoteThisMacCannotKeepBeatsTheMissingDrive() {
+        let line = MenuBarStatus.line(
+            permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 3, errors: [error(.capture)])
+        XCTAssertEqual(line.primary, "A note couldn't be saved.", "“new notes are safe on this Mac” would be false")
     }
 
     func testAMissingDriveWithNothingWaitingNamesNoNumber() {
@@ -98,11 +104,21 @@ final class MenuBarStatusTests: XCTestCase {
         XCTAssertEqual(line.kind, .capturing)
     }
 
-    func testUnknownPermissionShowsWorkingDuringStartup() {
-        // .unknown is the pre-start state. Pipeline.start() resolves it within
-        // milliseconds; warning before the check would be a lie.
+    func testNothingIsClaimedBeforeTheFirstCheck() {
         let line = MenuBarStatus.line(permission: .unknown, automation: .ok, paused: false)
-        XCTAssertEqual(line.kind, .capturing)
+        XCTAssertEqual(line.kind, .starting)
+        XCTAssertEqual(line.primary, "Starting…")
+    }
+
+    func testNotesThatCannotArriveComeBeforeBlockedReplies() {
+        for (notes, words) in [
+            (MenuBarStatus.IPhoneNotes.stuck(minutes: 15), "A note from your iPhone hasn't arrived."),
+            (.cannotArrive, "Notes from your iPhone can't reach this Mac."),
+        ] {
+            let line = MenuBarStatus.line(permission: .ok, automation: .required, paused: false, iPhoneNotes: notes)
+            XCTAssertEqual(line.kind, .iPhoneNotesStuck)
+            XCTAssertEqual(line.primary, words)
+        }
     }
 
     // MARK: - Setup
@@ -136,6 +152,8 @@ final class MenuBarStatusTests: XCTestCase {
             MenuBarStatus.line(permission: .ok, automation: .ok, paused: true),
             MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, destinationOffline: true, queuedCount: 1),
             MenuBarStatus.line(permission: .notNeeded, automation: .ok, paused: false, iPhoneAppOn: false),
+            MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, iPhoneNotes: .stuck(minutes: 15)),
+            MenuBarStatus.line(permission: .ok, automation: .ok, paused: false, iPhoneNotes: .cannotArrive),
         ]
         for line in lines {
             XCTAssertNotEqual(line.kind, .capturing)
@@ -143,7 +161,8 @@ final class MenuBarStatusTests: XCTestCase {
             XCTAssertFalse((line.detail ?? "").isEmpty, "\(line.primary) needs a reason or a next step")
             PlainWords.check(line.primary)
             PlainWords.check(line.detail ?? "")
-            if line.kind != .destinationOffline {
+            // Nothing on this Mac to click for these: the way out is a drive or the iPhone.
+            if line.kind != .destinationOffline, line.kind != .iPhoneNotesStuck {
                 XCTAssertNotNil(line.fix, "\(line.primary) needs a way out")
             }
         }

@@ -280,6 +280,13 @@ final class BatchProcessor {
             pendingFailures[Self.failureKey(event)] = nil
         }
 
+        // The watermark is held below a failing row, so every later batch still
+        // holds it. One that is gone (deleted or unsent in Messages) will
+        // never be tried again and must not keep the error alive.
+        let present = Set(batch.map(Self.failureKey))
+        pendingFailures = pendingFailures.filter { present.contains($0.key) }
+        defer { settleSaveError() }
+
         for event in batch {
             // GUID-based dedup: iCloud sync delivers each logical message to chat.db
             // once per paired device, each with a different ROWID but the same
@@ -380,7 +387,6 @@ final class BatchProcessor {
                     Self.log.info("wrote \(url.lastPathComponent, privacy: .public) (rowid=\(event.rowid))")
                     let wasRetry = pendingFailures[key] != nil
                     resolve(event)
-                    appState.clearError(source: .capture)
                     appState.state.recordSuccess(at: Date())
                     appState.activity.record(
                         .filed, source: .iMessage,
@@ -549,8 +555,10 @@ final class BatchProcessor {
         }
 
         pendingFailures[key] = pending
+        // Every attempt, so dismissing it hides it for a minute at most while
+        // the note still isn't saved.
+        appState.recordError(reason, source: .capture)
         if pending.attempts == 1 {
-            appState.recordError(reason, source: .capture)
             appState.activity.record(
                 .failed, source: .iMessage,
                 "\(Self.titleHint(captured.decodedText)) couldn't be saved. \(NoteWords.sentence(reason)) Rapture tries again every minute."
@@ -562,6 +570,17 @@ final class BatchProcessor {
             }
         }
         return false
+    }
+
+    /// Clears the error only when no note is failing any more: another note
+    /// that saves says nothing about the one that doesn't. A note Rapture
+    /// stopped trying to save stays on show until the person dismisses it.
+    private func settleSaveError() {
+        guard pendingFailures.isEmpty,
+              let error = appState.errors.first(where: { $0.source == .capture }),
+              !ProblemWords.stoppedTrying(error.message)
+        else { return }
+        appState.clearError(source: .capture)
     }
 
     /// Last resort after `giveUpAfter`: the capture's text (and where its

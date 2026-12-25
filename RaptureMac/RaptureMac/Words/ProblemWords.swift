@@ -43,6 +43,10 @@ struct ProblemWords: Equatable, Sendable {
     nonisolated static let stoppedTrying = "Rapture stopped trying"
     private nonisolated static let legacyStoppedTrying = "Gave up"
 
+    nonisolated static func stoppedTrying(_ message: String) -> Bool {
+        message.hasPrefix(stoppedTrying) || message.hasPrefix(legacyStoppedTrying)
+    }
+
     init(title: String, detail: String, fix: Fix?) {
         self.title = title
         self.detail = detail
@@ -54,7 +58,7 @@ struct ProblemWords: Equatable, Sendable {
         switch error.source {
         case .capture:
             title = "A note couldn't be saved."
-            if error.message.hasPrefix(Self.stoppedTrying) || error.message.hasPrefix(Self.legacyStoppedTrying) {
+            if Self.stoppedTrying(error.message) {
                 detail = reason
                 fix = .activity
             } else {

@@ -109,6 +109,11 @@ final class RelayProcessor {
             appState.relayPendingOffline = 0
         }
 
+        // Each batch is a full snapshot: a name that is gone won't be tried again.
+        let present = Set(batch.candidates.map(\.relayFilename) + batch.orphanAudio.map(\.lastPathComponent))
+        failureCounts = failureCounts.filter { present.contains($0.key) }
+        reportedOversized.formIntersection(present)
+
         let mode = settings.triageMode
         let peeked = batch.candidates.map { ($0, MeetingMarker.peek(fileAt: $0.txtURL)) }
         for (candidate, meeting) in Self.meetingOrdered(peeked, modifiedAt: Self.modificationDate(of:)) {
@@ -140,7 +145,7 @@ final class RelayProcessor {
         if let size = fileSize(of: candidate.txtURL), size > Self.maxTxtBytes {
             if !reportedOversized.contains(name) {
                 reportedOversized.insert(name)
-                recordRelayError("“\(Self.displayName(name))” is too long to save by itself. Open it in Rapture on your iPhone.")
+                recordRelayError(Self.tooLongWords(name))
             }
             return
         }
@@ -319,7 +324,7 @@ final class RelayProcessor {
         if let size = fileSize(of: candidate.txtURL), size > Self.maxTxtBytes {
             if !reportedOversized.contains(name) {
                 reportedOversized.insert(name)
-                recordRelayError("“\(Self.displayName(name))” is too long to save by itself. Open it in Rapture on your iPhone.")
+                recordRelayError(Self.tooLongWords(name))
             }
             return
         }
@@ -515,12 +520,20 @@ final class RelayProcessor {
         "“\(displayName(relayFilename))” couldn't be saved. \(NoteWords.sentence(reason)) Rapture tries again every minute."
     }
 
+    nonisolated static func tooLongWords(_ relayFilename: String) -> String {
+        "“\(displayName(relayFilename))” is too long for Rapture to save here. On your iPhone, open it in Rapture and share it to your Mac, for example with AirDrop."
+    }
+
     private func recordRelayError(_ message: String) {
         appState.relayLastError = message
         appState.recordError(message, source: .relay)
     }
 
+    /// Only when no other note is still failing: one that saves says nothing
+    /// about one that doesn't.
     private func clearRelayError() {
+        guard failureCounts.isEmpty else { return }
+        if let tooLong = reportedOversized.first { return recordRelayError(Self.tooLongWords(tooLong)) }
         appState.clearError(source: .relay)
         guard appState.relayLastError != nil else { return }
         appState.relayLastError = nil

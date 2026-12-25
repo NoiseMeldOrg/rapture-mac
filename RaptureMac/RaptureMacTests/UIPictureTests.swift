@@ -65,7 +65,8 @@ final class UIPictureTests: XCTestCase {
             ai: AITriageService(appState: app, appleEngine: engine),
             transcripts: TranscriptDispatchService(
                 appState: app, ledger: TranscriptDispatchLedger(stateStore: app.state), launcher: FakeTranscriptSessionLauncher()),
-            updater: UpdaterController(updates: UpdateCoordinator(work: app.work)))
+            // No pauses, so a wait has already lasted its thirty seconds.
+            updater: UpdaterController(updates: UpdateCoordinator(work: app.work, sleep: { _ in })))
     }
 
     private func note(_ name: String) throws -> URL {
@@ -281,6 +282,14 @@ final class UIPictureTests: XCTestCase {
             try await UIPicture.save(bar, size: CGSize(width: 110, height: 44), name: "update-1-icon-and-mark" + end, dark: dark)
             try await menu("update-2-menu-ready" + end, dark: dark, updateSample(waiting: false))
             try await menu("update-3-menu-waiting" + end, dark: dark, updateSample(waiting: true))
+
+            let long = try updateSample(waiting: true)
+            while !long.updater.updates.offersQuit { await Task.yield() }
+            var window = dress(UpdateWaitView(), long)
+            try await UIPicture.save(window, size: UIPicture.fittingSize(window, width: 440), name: "update-5-way-out" + end, dark: dark)
+            long.app.work.begin(.folderMove)
+            window = dress(UpdateWaitView(), long)
+            try await UIPicture.save(window, size: UIPicture.fittingSize(window, width: 440), name: "update-6-way-out-of-a-move" + end, dark: dark)
 
             // A warning about notes comes before the update.
             let warned = try updateSample(waiting: false)

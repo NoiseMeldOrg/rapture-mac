@@ -18,8 +18,10 @@ nonisolated struct CloudFiles: Sendable {
     var isUndelivered: @Sendable (URL) -> Bool
     /// Asks for the file and returns at once.
     var ask: @Sendable (URL) -> Void
-    /// How long a read may take that turns out to wait after all.
-    var limit: TimeInterval = PatientRead.limit
+    /// How long a read may take that turns out to wait after all, on a file
+    /// that went away in this very moment or on a drive that stopped answering.
+    /// Other notes may be waiting behind it.
+    var limit: TimeInterval = 20
 
     static let live = CloudFiles(isUndelivered: hasNoData, ask: Requests.shared.ask)
 

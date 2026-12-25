@@ -227,7 +227,7 @@ enum UpdateWords {
     nonisolated static let wayOut = "Taking long? You can quit. A note that isn't finished is started again when Rapture opens."
     /// Quitting in the middle of a move loses nothing, but leaves the notes in
     /// two places, so it says so.
-    nonisolated static let wayOutOfAMove = "Your notes folder is still being moved. If you quit now, some notes may stay in the old folder."
+    nonisolated static let wayOutOfAMove = "Your notes folder is still being moved. If you quit now, your notes may end up in both folders."
 
     @MainActor static func line(_ updates: UpdateCoordinator) -> String? {
         switch updates.phase {

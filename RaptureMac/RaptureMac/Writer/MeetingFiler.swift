@@ -237,7 +237,7 @@ final class MeetingFiler {
             }
             return (nil, missing)
         }
-        let result = try? await PatientRead.first(within: cloud.limit, key: "meetings in \(folder.path)", scan)
+        let result = try? await PatientRead.first(within: 3 * cloud.limit, key: "meetings in \(folder.path)", scan)
         if let found = result?.0 { return found }
         result?.1.forEach(cloud.ask)
         let sawThemAll = result?.1.isEmpty == true

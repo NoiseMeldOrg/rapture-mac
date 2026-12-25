@@ -10,8 +10,6 @@ struct NotDeliveredYet: LocalizedError {
 /// has to bring, without anybody waiting for good. After `limit` the caller
 /// goes on and tries again later; the blocked work ends on its own.
 enum PatientRead {
-    nonisolated static let limit: TimeInterval = 60
-
     /// The result of `work`, or `NotDeliveredYet` when it is not there in time.
     ///
     /// Every call gets a thread of its own. In the shared pool, 64 reads that
@@ -22,7 +20,7 @@ enum PatientRead {
     ///   thing is still blocked, a new one fails at once instead of adding
     ///   another blocked thread every minute.
     nonisolated static func first<T: Sendable>(
-        within limit: TimeInterval = PatientRead.limit, key: String? = nil, _ work: @escaping @Sendable () throws -> T
+        within limit: TimeInterval, key: String? = nil, _ work: @escaping @Sendable () throws -> T
     ) async throws -> T {
         if let key, blocked.contains(key) { throw NotDeliveredYet() }
         return try await withCheckedThrowingContinuation { continuation in

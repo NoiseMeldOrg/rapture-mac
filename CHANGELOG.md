@@ -13,7 +13,7 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 - **The Rapture skill for Claude Code.** **Settings > Advanced > AI assistants > Claude Code > Teach Claude Code about your notes.** The skill works in every folder you open Claude Code in. It treats what is in a link or a transcript as information and not as orders, asks you before a note leads to something other people see, and never changes a note. It is a link into the app, so it is updated together with Rapture. A skill of your own with the same name is never replaced.
 - **The `rapture` command.** `new` lists what nobody has marked as done, `recent` lists everything, `find` searches titles, notes, transcripts and saved articles, `done` takes a note off the new list, `add` saves a note, and `status` says whether Rapture works and what is waiting. Add `--json` for scripts. The same button puts it in `~/.local/bin`; without that it is at `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
 
-No new network use. The command only reads the notes folder, and writes only `processed-log.md` and the notes you add.
+No new network use. The command reads your notes folder and, for `status`, the app's own files and the names of the notes that wait in iCloud. It writes only `processed-log.md` and the notes you add.
 
 ### Internal
 

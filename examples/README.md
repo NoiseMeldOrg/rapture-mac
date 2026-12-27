@@ -27,7 +27,7 @@ The same shape:
 3. For each new note, read the YAML frontmatter (`captured`, `type`, and the optional `source`, `raw_media`, and `meeting_id` fields) and act on the note: file a task, summarize a link, review a journal entry, whatever your rules say.
 4. Record the note as handled (a log file, not a move) so it isn't acted on twice.
 
-The `rapture` command does steps 1, 2 and 4 for you: `rapture new` lists what is not handled yet, and `rapture done <path>` records it. It is part of the app: `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
+The `rapture` command does steps 1, 2 and 4 for you: `rapture new` lists what is not handled yet, and `rapture done <id>` records it. It is part of the app: `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
 
 The app already did the classifying, so the interesting work moves up a level: not "what is this note?" but "what should happen because of it?" Each example sketches starter actions per `type`; tune them to your own workflow.
 

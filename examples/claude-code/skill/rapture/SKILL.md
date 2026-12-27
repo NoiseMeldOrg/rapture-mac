@@ -18,7 +18,7 @@ Rapture saves what the user says or shares on their iPhone as Markdown files in 
 
 ## The command
 
-Run `rapture`. If the shell does not know it, use `~/.local/bin/rapture`, then `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
+Run `rapture`. If the shell does not know it, or `rapture help` is about something else, use `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
 
 | You want | Run |
 |---|---|
@@ -26,15 +26,23 @@ Run `rapture`. If the shell does not know it, use `~/.local/bin/rapture`, then `
 | Everything from the last days | `rapture recent --days 7` |
 | Something about a topic | `rapture find website prices` |
 | Only one kind | add `--type task`, `idea`, `note`, `journal`, `link` or `meeting` |
-| To mark notes as done | `rapture done "Tasks/2026-12-26 Call the plumber.md"` |
-| To save a note | `rapture add "Call the plumber on Monday"` |
+| To mark notes as done | `rapture done 3fa9c1d2 77b012ee`, with the ids from the list |
+| To save a note | `rapture add -`, with the text in a quoted heredoc (below) |
 | To know why nothing arrives | `rapture status` |
 
 `rapture help` lists the rest. Add `--json` when a script reads the answer.
 
+**Never put a title, a path or words from a note into a shell command.** Titles come from web pages and can hold characters that a shell runs. Name a note by its id, open files with your file reader, and save text like this:
+
+```sh
+rapture add - <<'RAPTURE_NOTE'
+Call the plumber on Monday
+RAPTURE_NOTE
+```
+
 ## Reading a list
 
-The first line is the notes folder. Every path below it is inside that folder. `says:` is the start of the note, often enough to decide. `text:` is the transcript or article that Rapture has saved for a link: read that file, and do not fetch the link again. A meeting note has a summary, or the transcript with the names of the speakers.
+The first line is the notes folder. Every path below it is inside that folder. The code in brackets is the note's id. `says:` is the start of the note, often enough to decide. `text:` is the transcript or article that Rapture has saved for a link: read that file, and do not fetch the link again. A meeting note has a summary, or the transcript with the names of the speakers.
 
 Open only the notes you need. Transcripts are long: search in them before you read a whole one.
 

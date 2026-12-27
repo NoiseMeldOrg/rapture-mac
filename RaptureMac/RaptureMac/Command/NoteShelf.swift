@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// The notes folder as the `rapture` command sees it: read the notes, look
@@ -34,21 +35,33 @@ nonisolated struct NoteShelf {
         /// What `handled` remembers. A meeting is renamed when its summary
         /// arrives, so its id counts and not its path.
         var key: String { meetingId.map { "meeting:\($0)" } ?? path }
+
+        /// A short name for the note, for `done`. Titles come from web pages,
+        /// and one with `$(…)` in it must never end up in a shell command.
+        var id: String { SHA256.hash(data: Data(key.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined() }
     }
 
     // MARK: - Reading
 
     /// Every note captured since `since`, newest first.
-    func notes(since: Date? = nil, types: Set<String> = []) -> [Note] {
-        Self.folders.flatMap { name -> [Note] in
+    /// Throws when macOS does not let this program read the folder: an empty
+    /// list would say that there are no notes.
+    func notes(since: Date? = nil, types: Set<String> = []) throws -> [Note] {
+        try Self.folders.flatMap { name -> [Note] in
             let directory = folder.appendingPathComponent(name, isDirectory: true)
-            let files = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
+            let files: [String]
+            do {
+                files = try fileManager.contentsOfDirectory(atPath: directory.path)
+            } catch CocoaError.fileReadNoSuchFile {
+                files = []
+            }
             return files.compactMap { file in
                 guard file.hasSuffix(".md"), !file.hasPrefix(".") else { return nil }
                 // The date in the name is the day of the capture where the user
-                // was. A day of room covers a time zone, and saves opening
-                // hundreds of old notes.
-                if let since, let day = Self.day(ofFileName: file), day < since.addingTimeInterval(-86_400) { return nil }
+                // was, read here as midnight in London. Two days of room cover
+                // the rest of that day and every time zone, and skipping older
+                // files saves opening hundreds of notes.
+                if let since, let day = Self.day(ofFileName: file), day < since.addingTimeInterval(-2 * 86_400) { return nil }
                 return note(at: "\(name)/\(file)")
             }
         }
@@ -79,7 +92,7 @@ nonisolated struct NoteShelf {
         return Note(
             path: path, title: title(of: fields["raw_media"] == nil ? "" : body, fileName: (path as NSString).lastPathComponent), type: type,
             source: fields["source"], captured: captured, url: fields["raw_media"],
-            text: savedText(in: body, folder: (path as NSString).deletingLastPathComponent),
+            text: fields["raw_media"] == nil ? nil : savedText(in: body, folder: (path as NSString).deletingLastPathComponent),
             meetingId: fields["meeting_id"], body: body)
     }
 
@@ -108,7 +121,10 @@ nonisolated struct NoteShelf {
         for line in body.split(separator: "\n") {
             guard let open = line.range(of: "](<Media/"), let close = line.range(of: ">)", range: open.upperBound..<line.endIndex)
             else { continue }
-            let path = "\(folder)/Media/\(line[open.upperBound..<close.lowerBound])"
+            let name = String(line[open.upperBound..<close.lowerBound])
+            // The app saves it right there. Anything else is somebody's trick.
+            guard !name.contains("/") else { continue }
+            let path = "\(folder)/Media/\(name)"
             if line.hasPrefix("Transcript:") { return path }
             if media == nil { media = path }
         }
@@ -126,10 +142,10 @@ nonisolated struct NoteShelf {
 
     /// Notes with these words, best first. A word in the title counts most.
     /// Words are looked for in the note and in the text saved for a link.
-    func find(_ query: String, since: Date? = nil, types: Set<String> = []) -> [Hit] {
+    func find(_ query: String, since: Date? = nil, types: Set<String> = []) throws -> [Hit] {
         let words = Self.words(query).split(separator: " ").map { " " + $0 }
         guard !words.isEmpty else { return [] }
-        return notes(since: since, types: types).compactMap { note in
+        return try notes(since: since, types: types).compactMap { note in
             let title = Self.words(note.title)
             var text = note.body
             if let saved = note.text {

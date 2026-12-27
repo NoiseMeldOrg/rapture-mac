@@ -224,7 +224,7 @@ folder: "What came in from my phone this week?" You are done.
 
 ```sh
 /Applications/Rapture.app/Contents/Resources/Scripts/rapture new --json
-/Applications/Rapture.app/Contents/Resources/Scripts/rapture done "Tasks/2026-12-26 Call the plumber.md"
+/Applications/Rapture.app/Contents/Resources/Scripts/rapture done 3fa9c1d2
 ```
 
 The folder is the entire integration surface, so anything that reads files

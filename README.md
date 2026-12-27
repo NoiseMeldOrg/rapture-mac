@@ -130,7 +130,7 @@ Open **Settings > Advanced > AI assistants > Claude Code** and click **Installâ€
 
 > *"What came in from my phone this week that fits the projects we are working on?"*
 
-The button adds two links into the app, so they are updated together with it:
+The button links two things in the app to where your tools look for them, so they are updated together with it:
 
 - **A skill,** `~/.claude/skills/rapture`. It tells Claude Code when to look at your notes, how to read them, and to ask you before a note leads to anything other people see. It works in every folder, so also in Agentic OS and other setups that run on Claude Code.
 - **A command,** `rapture`, for any assistant or script that can run one. It answers in a few lines, so an assistant finds the right note without reading the whole folder:
@@ -138,7 +138,7 @@ The button adds two links into the app, so they are updated together with it:
 ```sh
 rapture new                       # what is new and not done yet
 rapture find website prices       # search notes, transcripts and saved articles
-rapture done "Tasks/2026-12-26 Call the plumber.md"
+rapture done 3fa9c1d2             # by the id in the list
 rapture add "Call the plumber on Monday"
 rapture status                    # is it working, what is waiting
 rapture recent --type task --json # for a script

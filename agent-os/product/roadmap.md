@@ -6,7 +6,7 @@
 
 Faithful 14-phase plan from `agent-os/specs/2026-05-16-1854-rapture-mac-v1-local-capture/plan.md`. Effort is shaped as `XS` (1 day), `S` (2–3 days), `M` (1 week), `L` (2 weeks).
 
-**Next release (built 2026-12-27, not shipped):** the `rapture` command (`Command/`) and the Rapture skill for Claude Code, installed with one button in Settings > Advanced > AI assistants. Asked by Michael so that members of the Agentic Academy can use their notes in Agentic OS without writing a skill of their own. A web API and an MCP server were considered and left out: every assistant on the Mac can run a command, and nothing has to listen.
+**Next release (built 2026-12-27):** the `rapture` command (`Command/`) and the Rapture skill for Claude Code, installed with one button in Settings > Advanced > AI assistants. For people who want their notes in an agentic setup without writing a skill of their own. A web API and an MCP server were considered and left out: every assistant on the Mac can run a command, and nothing has to listen.
 
 **Execution view:** Initial build-out grouped the 14 phases into **4 user-testable milestones** scaffolded for fresh agent sessions in [`_build_plan/`](../../_build_plan/) — M1 First Capture (2026-05-19) · M2 Confirmation & Recovery (2026-05-19) · M3 User Control (2026-05-19) · M4 Public Release (2026-05-19, v1.0.18 → patched to v1.0.29 by 2026-05-20). `_build_plan/` is **preserved as a historical record**, not deleted; the 14 phases below remain the canonical technical breakdown.
 

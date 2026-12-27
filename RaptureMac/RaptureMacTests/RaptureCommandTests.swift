@@ -56,7 +56,7 @@ final class RaptureCommandTests: XCTestCase {
     }
 
     private struct List: Decodable {
-        struct Note: Decodable { let path, title, type: String; let says, text, match, url: String? }
+        struct Note: Decodable { let id, path, title, type: String; let says, text, match, url: String? }
         let folder: String, total: Int, notes: [Note]
     }
 
@@ -84,12 +84,14 @@ final class RaptureCommandTests: XCTestCase {
 
     func testRecent_ReadsWellAsText() throws {
         try sample()
+        let id = try XCTUnwrap(list("recent").notes.first?.id)
+        XCTAssertNotNil(id.wholeMatch(of: #/[0-9a-f]{8}/#), id)
         let out = command().run(["recent", "--limit", "1"]).out
         XCTAssertEqual(out, """
             Notes folder: \(folder.path)
             2 notes in the last 7 days
 
-            2026-12-26 21:13  youtube-link  A video about prices for web sites
+            [\(id)]  2026-12-26 21:13  youtube-link  A video about prices for web sites
               Links/2026-12-26 A video about prices for web.md
               link: https://youtube.com/watch?v=abc
               text: Links/Media/2026-12-26 A video Transcript.md
@@ -126,10 +128,13 @@ final class RaptureCommandTests: XCTestCase {
         try sample()
         let path = "Tasks/2026-12-26 Call the plumber.md"
         XCTAssertEqual(try list("new").total, 2)
-        XCTAssertEqual(command().run(["done", path]).out, "Done: 1\n")
+        let id = try XCTUnwrap(list("new", "--type", "task").notes.first?.id)
+        XCTAssertEqual(command().run(["done", id]).out, "Done: 1\n")
         XCTAssertEqual(try list("new").notes.map(\.type), ["youtube-link"])
         XCTAssertEqual(try list("recent").total, 2)
-        XCTAssertEqual(command().run(["done", folder.appendingPathComponent(path).path]).out, "Done: 0 (1 already were)\n", "The full path is the same note")
+        for name in [folder.appendingPathComponent(path).path, path, "./" + path, "tasks/2026-12-26 call the plumber.md", id.uppercased()] {
+            XCTAssertEqual(command().run(["done", name]).out, "Done: 0 (1 already were)\n", "The same note under another name: \(name)")
+        }
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("processed-log.md"), encoding: .utf8), path + "\n")
     }
 
@@ -164,6 +169,40 @@ final class RaptureCommandTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("processed-log.md").path))
     }
 
+    // MARK: - Notes that strangers had a hand in
+
+    /// A page can have any title and any text.
+    func testAStrangersPage_CannotLeadOutOfTheFolderOrSteerTheTerminal() throws {
+        try Data("hushword".utf8).write(to: root.appendingPathComponent("secret.txt"))
+        try note("Links/2026-12-26 Odd.md", .articleLink, "2026-12-26T20:00:00Z",
+                 "# Odd \u{1B}[31m $(touch x)\n\nMedia:\n- [x](<Media/../../../secret.txt>)\nTranscript: [x](<Media/../../../secret.txt>)", link: "https://example.com")
+        try note("Notes/2026-12-26 Voice.md", .voiceNote, "2026-12-26T20:00:00Z", "see [x](<Media/a.md>)")
+        let notes = try list("recent").notes
+        XCTAssertEqual(notes.count, 2)
+        XCTAssertTrue(notes.allSatisfy { $0.text == nil })
+        XCTAssertEqual(try list("find", "hushword").total, 0)
+        XCTAssertFalse(command().run(["recent"]).out.contains("\u{1B}"))
+    }
+
+    func testAFolderThatMayNotBeRead_IsNotAnEmptyOne() throws {
+        try sample()
+        let tasks = folder.appendingPathComponent("Tasks").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: tasks)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tasks) }
+        let reply = command().run(["new"])
+        XCTAssertEqual(reply.code, 1)
+        XCTAssertTrue(reply.error.contains("Privacy & Security"), reply.error)
+    }
+
+    /// 21:00 on the 25th in Los Angeles is the 26th in London, and the file
+    /// carries the day in Los Angeles.
+    func testRecent_AnEveningNoteFarWestIsNotSkipped() throws {
+        try note("Notes/2026-12-25 Late.md", .voiceNote, "2026-12-26T05:00:00Z", "late")
+        var west = command()
+        west.now = ISO8601DateFormatter().date(from: "2026-12-27T04:00:00Z")!
+        XCTAssertTrue(west.run(["recent", "--days", "1"]).out.contains("Late"))
+    }
+
     // MARK: - Add
 
     /// The app's own inbox reader must take what the command puts there.
@@ -180,6 +219,8 @@ final class RaptureCommandTests: XCTestCase {
             XCTAssertNil(info.relayTitle, name)
         }
         XCTAssertEqual(command().run(["add", "  "]).code, 2)
+        try JSONEncoder().encode(Settings(paused: true)).write(to: root.appendingPathComponent("settings.json"))
+        XCTAssertTrue(command().run(["add", "x"]).out.contains("paused"))
     }
 
     // MARK: - Status and mistakes
@@ -277,6 +318,7 @@ final class RaptureCommandTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: skill.path))
         XCTAssertFalse(fm.fileExists(atPath: command.path))
         XCTAssertEqual(StatusParser.parse(try script("status.sh", home: home).output).skill, .init())
+        XCTAssertTrue(try script("uninstall-claude-skill.sh", home: home).output.contains("nothing to remove"))
         XCTAssertTrue(fm.fileExists(atPath: Bundle.main.examplesURL.appendingPathComponent("claude-code/skill/rapture/SKILL.md").path), "Only the links go")
     }
 

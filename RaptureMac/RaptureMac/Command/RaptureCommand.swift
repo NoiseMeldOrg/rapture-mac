@@ -32,7 +32,7 @@ nonisolated struct RaptureCommand {
       rapture new [--days 7]        Notes that nobody has marked as done yet, newest first
       rapture recent [--days 7]     All notes of the last days, done or not
       rapture find <words>          Search titles, notes, transcripts and saved articles
-      rapture done <path> ...       Mark notes as done, so "new" stops listing them
+      rapture done <id> ...         Mark notes as done, so "new" stops listing them
       rapture add <text>            Save a new note (use - to read it from standard input)
       rapture status                Is Rapture running, where the notes are, what is waiting
 
@@ -42,6 +42,8 @@ nonisolated struct RaptureCommand {
       --limit <n>     How many to show (30)
       --json          Machine-readable output, also for status
 
+    The id stands in brackets, like [3fa9c1d2]. Never put a title or a path in a shell command: titles
+    come from web pages and can hold characters that a shell runs.
     Paths are inside the notes folder, which is the first line of every list.
     "text:" is the saved transcript or article of a link: read that file, do not fetch the link again.
 
@@ -97,6 +99,8 @@ nonisolated struct RaptureCommand {
             }
         } catch let problem as Problem {
             return Reply(error: "rapture: \(problem.text)\n", code: problem.code)
+        } catch CocoaError.fileReadNoPermission, CocoaError.fileWriteNoPermission {
+            return Reply(error: "rapture: macOS does not let this program use \(folder.path). Allow your terminal app or assistant in System Settings > Privacy & Security > Files and Folders.\n", code: 1)
         } catch {
             return Reply(error: "rapture: \(error.localizedDescription)\n", code: 1)
         }
@@ -163,7 +167,7 @@ nonisolated struct RaptureCommand {
     private func list(onlyNew: Bool, _ options: Options) throws -> Reply {
         guard options.words.isEmpty else { throw Problem("To search, run: rapture find \(options.words.joined(separator: " "))", code: 2) }
         let shelf = try shelf(), days = options.days ?? 7
-        var notes = shelf.notes(since: now.addingTimeInterval(-Double(days) * 86_400), types: options.types)
+        var notes = try shelf.notes(since: now.addingTimeInterval(-Double(days) * 86_400), types: options.types)
         if onlyNew {
             let handled = shelf.handled()
             notes = notes.filter { !shelf.isHandled($0, in: handled) }
@@ -181,7 +185,7 @@ nonisolated struct RaptureCommand {
     }
 
     private struct Row: Encodable {
-        let path, title, type: String
+        let id, path, title, type: String
         let captured: Date
         let source, url, text, says, match: String?
         let meetingId: String?
@@ -195,7 +199,7 @@ nonisolated struct RaptureCommand {
 
     private func show(_ notes: [(NoteShelf.Note, String?)], summary: String, _ options: Options) throws -> Reply {
         let rows = notes.prefix(options.limit).map { note, match in
-            Row(path: note.path, title: note.title, type: note.type, captured: note.captured, source: note.source,
+            Row(id: note.id, path: note.path, title: note.title, type: note.type, captured: note.captured, source: note.source,
                 url: note.url, text: note.text, says: Self.says(note), match: match, meetingId: note.meetingId)
         }
         if options.json {
@@ -207,14 +211,15 @@ nonisolated struct RaptureCommand {
         date.dateFormat = "yyyy-MM-dd HH:mm"
         var lines = ["Notes folder: \(folder.path)", summary]
         for row in rows {
-            lines += ["", "\(date.string(from: row.captured))  \(row.type)  \(row.title)", "  \(row.path)"]
+            lines += ["", "[\(row.id)]  \(date.string(from: row.captured))  \(row.type)  \(row.title)", "  \(row.path)"]
             if let url = row.url { lines.append("  link: \(url)") }
             if let text = row.text { lines.append("  text: \(text)") }
             if let says = row.says { lines.append("  says: \(says)") }
             if let match = row.match { lines.append("  match: \(match)") }
         }
         if notes.count > rows.count { lines += ["", "\(notes.count - rows.count) more. Show them with --limit \(notes.count)."] }
-        return Reply(out: lines.joined(separator: "\n") + "\n")
+        // A title or a text must not steer the terminal it is shown in.
+        return Reply(out: lines.map { $0.filter { !$0.unicodeScalars.contains { $0.properties.generalCategory == .control } } }.joined(separator: "\n") + "\n")
     }
 
     /// The start of a note that has no link, so an assistant can often tell
@@ -237,14 +242,15 @@ nonisolated struct RaptureCommand {
     // MARK: - Changes
 
     private func done(_ options: Options) throws -> Reply {
-        guard !options.words.isEmpty else { throw Problem("Say which note, like: rapture done \"Tasks/2026-12-26 Call the plumber.md\"", code: 2) }
+        guard !options.words.isEmpty else { throw Problem("Say which note by its id, like: rapture done 3fa9c1d2", code: 2) }
         let shelf = try shelf()
         var notes: [NoteShelf.Note] = [], missing: [String] = []
-        let root = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"
+        // Only a note that is on the shelf can be named, by its id or its path.
+        let all = try shelf.notes()
         for word in options.words {
-            let path = word.hasPrefix(root) ? String(word.dropFirst(root.count)) : word
-            let inside = !path.hasPrefix("/") && !path.split(separator: "/").contains("..")
-            if inside, let note = shelf.note(at: path) { notes.append(note) } else { missing.append(word) }
+            let path = URL(fileURLWithPath: word, relativeTo: folder).standardizedFileURL.path.lowercased()
+            let named = all.filter { $0.id == word.lowercased() || folder.appendingPathComponent($0.path).standardizedFileURL.path.lowercased() == path }
+            if named.isEmpty { missing.append(word) } else { notes += named }
         }
         let new = try shelf.markHandled(notes)
         let known = notes.count - new.count
@@ -259,9 +265,10 @@ nonisolated struct RaptureCommand {
         guard !text.isEmpty else { throw Problem("Say what to save, like: rapture add \"Call the plumber\"", code: 2) }
         guard text.utf8.count < 1_000_000 else { throw Problem("That is too long for a note (1 MB at most).") }
         _ = try shelf().add(text, now: now)
-        return Reply(out: isAppRunning()
-            ? "Saved. Rapture files it in a few seconds.\n"
-            : "Saved. Rapture is not running: it files the note when it is open again.\n")
+        let next = !isAppRunning() ? "Rapture is not running: it files the note when it is open again."
+            : read(Settings.self, "settings.json")?.paused == true ? "Rapture is paused: it files the note when you resume it."
+            : "Rapture files it in a few seconds."
+        return Reply(out: "Saved. \(next)\n")
     }
 
     // MARK: - Status
@@ -276,12 +283,14 @@ nonisolated struct RaptureCommand {
         let problems: [String]
     }
 
-    private func status(_ options: Options) throws -> Reply {
+    /// One of the app's own files.
+    private func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
-            supportDirectory.flatMap { try? Data(contentsOf: $0.appendingPathComponent(name)) }.flatMap { try? decoder.decode(type, from: $0) }
-        }
+        return supportDirectory.flatMap { try? Data(contentsOf: $0.appendingPathComponent(name)) }.flatMap { try? decoder.decode(type, from: $0) }
+    }
+
+    private func status(_ options: Options) throws -> Reply {
         let state = read(PersistedState.self, "state.json"), settings = read(Settings.self, "settings.json")
         let relay = relayFolder.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? []
         let status = Status(

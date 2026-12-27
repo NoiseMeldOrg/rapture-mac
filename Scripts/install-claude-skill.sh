@@ -29,7 +29,7 @@ esac
 ours() {
   [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
   [ -L "$1" ] || return 1
-  case "$(readlink "$1")" in */Rapture.app/Contents/Resources/*) return 0 ;; *) return 1 ;; esac
+  case "$(readlink "$1")" in *.app/Contents/Resources/examples/claude-code/skill/rapture|*.app/Contents/Resources/Scripts/rapture) return 0 ;; *) return 1 ;; esac
 }
 
 PLACES=("$HOME/.claude/skills/rapture")

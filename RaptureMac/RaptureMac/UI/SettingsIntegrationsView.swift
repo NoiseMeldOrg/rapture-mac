@@ -320,6 +320,12 @@ nonisolated func pillForInstall(_ install: InstallProfile, status: StatusReport?
         case (true, false):    return .partiallyInstalled
         case (true, true):     return .installed
         }
+    case .skill:
+        switch (status.skill.linked, status.skill.command) {
+        case (false, _):       return .notInstalled
+        case (true, false):    return .partiallyInstalled
+        case (true, true):     return .installed
+        }
     case .unknown:
         return .unknown
     }

@@ -4,6 +4,22 @@ A SessionStart hook that surfaces recently triaged Rapture notes whenever you ne
 
 Rapture for Mac already classifies every capture into a Markdown note and files it under `Notes/`, `Links/`, `Tasks/`, `Ideas/`, or `Journal/` in your output folder. So this consumer doesn't classify anything. It points Claude at the new notes and lets it act on them: file tasks, summarize links, review journal entries, per the rules in your notes folder's `CLAUDE.md`.
 
+## The skill and the `rapture` command
+
+The quickest start. In the app, open **Settings > Advanced > AI assistants > Claude Code** and click **Install…** under **Teach Claude Code about your notes**. Then ask Claude Code in any folder: *"What came in from my phone this week?"*
+
+It makes three links into the app, and never replaces something of your own under the same name:
+
+| Link | For |
+|---|---|
+| `~/.claude/skills/rapture` | The [skill](./skill/rapture/SKILL.md), in every folder you open Claude Code in, Agentic OS included |
+| `~/.agents/skills/rapture` | The same skill for other assistants, only if you already have a `~/.agents/skills` folder |
+| `~/.local/bin/rapture` | The command that the skill uses. Run `rapture help` to see what it can do. |
+
+Want to change the skill? Copy the folder `~/.claude/skills/rapture/` to another name and edit the copy: an app update replaces the original.
+
+**Uninstall** in the same place removes the links and nothing else.
+
 ## SessionStart hook (opportunistic)
 
 A small hook fires whenever you start a new Claude Code session. If your notes folder has recent `.md` notes in the triaged subfolders, the hook surfaces the count as session context, and Claude offers to work through them per your notes folder's `CLAUDE.md`. If there's nothing recent, the hook is silent.

@@ -6,6 +6,11 @@ struct StatusReport: Equatable, Sendable {
         var registered: Bool = false
     }
 
+    struct Skill: Equatable, Sendable {
+        var linked: Bool = false
+        var command: Bool = false
+    }
+
     struct NotesFolder: Equatable, Sendable {
         var path: String?
         var source: String?
@@ -14,6 +19,7 @@ struct StatusReport: Equatable, Sendable {
     }
 
     var hook: Hook = Hook()
+    var skill: Skill = Skill()
     var notesFolder: NotesFolder = NotesFolder()
 
     static let empty = StatusReport()
@@ -37,6 +43,7 @@ enum StatusParser {
             switch section {
             case .none:           break
             case .hook:           parseHook(line: line, into: &report.hook)
+            case .skill:          parseSkill(line: line, into: &report.skill)
             case .notesFolder:    parseNotesFolder(line: line, into: &report.notesFolder)
             case .commands:       break
             }
@@ -47,10 +54,11 @@ enum StatusParser {
 
     // MARK: - Sections
 
-    private enum Section { case none, hook, notesFolder, commands }
+    private enum Section { case none, hook, skill, notesFolder, commands }
 
     private nonisolated static func detectSection(line: String) -> Section? {
         if line.hasPrefix("SessionStart hook")      { return .hook }
+        if line.hasPrefix("Rapture skill")          { return .skill }
         if line.hasPrefix("Notes folder:")          { return .notesFolder }
         if line.hasPrefix("Commands:")              { return .commands }
         return nil
@@ -69,6 +77,14 @@ enum StatusParser {
         } else if body.hasPrefix("Not registered") {
             hook.registered = false
         }
+    }
+
+    // MARK: - Skill
+
+    private nonisolated static func parseSkill(line: String, into skill: inout StatusReport.Skill) {
+        let body = stripMarker(line)
+        if body.hasPrefix("Skill: ") { skill.linked = true }
+        if body.hasPrefix("Command: ") { skill.command = true }
     }
 
     // MARK: - Notes folder

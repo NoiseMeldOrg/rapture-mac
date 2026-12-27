@@ -34,6 +34,21 @@ else
   mark no; echo "Not registered (settings.json missing or invalid)"
 fi
 
+# --- Skill ---
+# Also the user's own copy counts: a real folder with a SKILL.md in it.
+echo
+echo "Rapture skill:"
+if [ -f "$HOME/.claude/skills/rapture/SKILL.md" ]; then
+  mark ok; echo "Skill: $HOME/.claude/skills/rapture"
+else
+  mark no; echo "Skill not installed"
+fi
+if [ -x "$HOME/.local/bin/rapture" ]; then
+  mark ok; echo "Command: $HOME/.local/bin/rapture"
+else
+  mark no; echo "Command not installed"
+fi
+
 # --- Notes folder ---
 echo
 echo "Notes folder:"

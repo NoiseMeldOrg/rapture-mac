@@ -1,7 +1,17 @@
 import AppKit
 import SwiftUI
 
+/// The start of the program: the menu-bar app, or the `rapture` command.
 @main
+enum EntryPoint {
+    static func main() {
+        let arguments = CommandLine.arguments.dropFirst()
+        if arguments.first == "cli" { exit(RaptureCommand.main(Array(arguments.dropFirst()))) }
+        RaptureMacApp.main()
+    }
+}
+
+/// Started by `EntryPoint`, which also answers the `rapture` command.
 struct RaptureMacApp: App {
     // DEBUG builds run against isolated Application Support + notes containers
     // (see AppSupportDirectory); the title marker makes it obvious which build is driven.

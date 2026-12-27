@@ -215,6 +215,18 @@ existed.
 
 ## Wiring it to an agent
 
+**On Claude Code, or a setup that runs on it, such as Agentic OS:** open
+Settings, Advanced, AI assistants, and click Install under "Teach Claude Code
+about your notes". That adds a skill and the `rapture` command. Then ask, in any
+folder: "What came in from my phone this week?" You are done.
+
+**On anything else** that can run a command, start with these two:
+
+```sh
+/Applications/Rapture.app/Contents/Resources/Scripts/rapture new --json
+/Applications/Rapture.app/Contents/Resources/Scripts/rapture done "Tasks/2026-12-26 Call the plumber.md"
+```
+
 The folder is the entire integration surface, so anything that reads files
 works. Starter configs for the agents people usually arrive with live in
 [`examples/`](../examples/): Claude Code, OpenClaw, Hermes, and a generic POSIX

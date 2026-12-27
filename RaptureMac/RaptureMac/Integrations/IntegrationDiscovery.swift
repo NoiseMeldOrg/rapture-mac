@@ -38,11 +38,13 @@ struct InstallProfile: Identifiable, Equatable, Sendable {
 
 enum StatusKey: Equatable, Sendable {
     case hook
+    case skill
     case unknown(String)
 
     init(_ raw: String) {
         switch raw {
         case "hook": self = .hook
+        case "skill": self = .skill
         default:     self = .unknown(raw)
         }
     }

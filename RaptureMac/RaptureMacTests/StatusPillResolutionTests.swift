@@ -47,6 +47,20 @@ final class StatusPillResolutionTests: XCTestCase {
         XCTAssertEqual(pill, .installed)
     }
 
+    // MARK: - Skill
+
+    func testSkillPill() {
+        func pill(_ linked: Bool, _ command: Bool) -> StatusPill {
+            var report = StatusReport.empty
+            report.skill = .init(linked: linked, command: command)
+            return pillForInstall(makeInstall(statusKey: .skill), status: report)
+        }
+        XCTAssertEqual(pill(false, false), .notInstalled)
+        XCTAssertEqual(pill(false, true), .notInstalled)
+        XCTAssertEqual(pill(true, false), .partiallyInstalled)
+        XCTAssertEqual(pill(true, true), .installed)
+    }
+
     // MARK: - Defaults
 
     func testNilStatusReportReturnsNotInstalled() {

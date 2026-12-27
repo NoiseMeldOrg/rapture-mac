@@ -4,6 +4,21 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+**Ask Claude about your notes.** One button teaches Claude Code where your notes are and how to use them. Then ask, in any folder: "What came in from my phone this week that fits our projects?" It works in Agentic OS too.
+
+**A command for your tools.** `rapture new`, `rapture find`, `rapture done` and `rapture add` let any assistant or script use your notes without reading the whole folder.
+
+### Added
+
+- **The Rapture skill for Claude Code.** **Settings > Advanced > AI assistants > Claude Code > Teach Claude Code about your notes.** The skill works in every folder you open Claude Code in. It treats what is in a link or a transcript as information and not as orders, asks you before a note leads to something other people see, and never changes a note. It is a link into the app, so it is updated together with Rapture. A skill of your own with the same name is never replaced.
+- **The `rapture` command.** `new` lists what nobody has marked as done, `recent` lists everything, `find` searches titles, notes, transcripts and saved articles, `done` takes a note off the new list, `add` saves a note, and `status` says whether Rapture works and what is waiting. Add `--json` for scripts. The same button puts it in `~/.local/bin`; without that it is at `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
+
+No new network use. The command only reads the notes folder, and writes only `processed-log.md` and the notes you add.
+
+### Internal
+
+- The command is the app's own program, started with `cli` (`EntryPoint`), so it shares the app's folders and note format. `NoteShelf` reads the folder, `RaptureCommand` answers.
+
 ## [1.0.177] - 2026-12-25: Easy setup, plain words, and updates that never interrupt
 
 Built from commit `a3fb588`. SHA-256: `c980c004c22a97e06c5e853ea85815bf94c7147f1338b74e025f73256bee33b6`.

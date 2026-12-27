@@ -124,9 +124,33 @@ Once notes are landing, you can:
 - **Use them manually** when you're back at your computer. Open the folder, triage by hand, file what matters.
 - **Hand them off to an AI agent or assistant** to read and process automatically, according to your own rules.
 
+### With Claude Code or Agentic OS
+
+Open **Settings > Advanced > AI assistants > Claude Code** and click **Install…** under **Teach Claude Code about your notes**. Then ask in any folder you work in:
+
+> *"What came in from my phone this week that fits the projects we are working on?"*
+
+The button adds two links into the app, so they are updated together with it:
+
+- **A skill,** `~/.claude/skills/rapture`. It tells Claude Code when to look at your notes, how to read them, and to ask you before a note leads to anything other people see. It works in every folder, so also in Agentic OS and other setups that run on Claude Code.
+- **A command,** `rapture`, for any assistant or script that can run one. It answers in a few lines, so an assistant finds the right note without reading the whole folder:
+
+```sh
+rapture new                       # what is new and not done yet
+rapture find website prices       # search notes, transcripts and saved articles
+rapture done "Tasks/2026-12-26 Call the plumber.md"
+rapture add "Call the plumber on Monday"
+rapture status                    # is it working, what is waiting
+rapture recent --type task --json # for a script
+```
+
+`rapture done` writes to `processed-log.md` in your notes folder, the same list that the examples below use. The command never changes a note and never goes online. There is no web API on purpose: a program that listens on your Mac would be one more door to guard, and everything on it can already run a command.
+
+### Other assistants
+
 Starter configs for the automated path live in [`examples/`](./examples) — all of them consume the triaged Markdown tree (act on `Tasks/`, read `Links/` and their `Links/Media/` artifacts, review `Journal/`):
 
-- [`examples/claude-code/`](./examples/claude-code) — `CLAUDE.md` rules for acting on triaged notes, plus a one-line installer for a `SessionStart` hook that surfaces recent notes whenever you next open Claude Code
+- [`examples/claude-code/`](./examples/claude-code) — the skill above, `CLAUDE.md` rules for acting on triaged notes, plus a one-line installer for a `SessionStart` hook that surfaces recent notes whenever you next open Claude Code
 - [`examples/openclaw/`](./examples/openclaw) — OpenClaw skill that watches the folder; default reply via Telegram (Rapture already owns the iMessage layer)
 - [`examples/hermes/`](./examples/hermes) — Hermes Agent skill, schedules via built-in cron, default reply via Telegram
 - [`examples/cli/`](./examples/cli) — vendor-neutral shell script that pipes each note into any LLM CLI

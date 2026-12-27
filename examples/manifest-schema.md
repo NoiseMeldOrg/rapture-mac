@@ -37,7 +37,7 @@ UTF-8 JSON, top-level object. All fields are optional. Trailing commas are not a
 | `stop` | string | no | Path to a stop script. Renders a `Stop` button. |
 | `restart` | string | no | Path to a restart script. Renders a `Restart` button. |
 | `logs` | array of string | no | Absolute paths to log files. Each renders an `Open logs` button that runs `open -t <path>`. |
-| `statusKey` | string | no | Key the panel uses to look up this install's live state in the parsed `status.sh` output. v1 values: `"hook"`, `"watcher"`. Unknown keys render a `?` pill. Absent = no live status; the card shows install/uninstall state only. |
+| `statusKey` | string | no | Key the panel uses to look up this install's live state in the parsed `status.sh` output. Values: `"hook"`, `"skill"`. Unknown keys render a `?` pill. Absent = no live status; the card shows install/uninstall state only. |
 | `configFile` | string | no | Path to a `KEY=VALUE` config file the panel reads/writes when the user edits `config` fields. Typically `~/.config/rapture-mac/watch.env`. Tilde is expanded. |
 | `config` | array of `ConfigField` | no | Form fields rendered inside the install section. Required if `configFile` is set. |
 | `requires` | `Requires` | no | Declared prerequisites. The panel detects missing items and surfaces install commands or TCC deep-links. |

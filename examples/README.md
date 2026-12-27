@@ -9,12 +9,12 @@ These examples are starter configs for the automated path, for the agents users 
 
 | Agent | What's here | Setup time | Default reply channel |
 |---|---|---|---|
-| [Claude Code](./claude-code/) | One-line install of a `SessionStart` hook + `CLAUDE.md` rules for acting on triaged notes. Opportunistic — fires when you next open Claude Code. | ~2 min | None (in-session) |
+| [Claude Code](./claude-code/) | One-click install of the Rapture skill and the `rapture` command, for every folder you work in. Also a `SessionStart` hook + `CLAUDE.md` rules for acting on triaged notes when you next open Claude Code. | ~1 min | None (in-session) |
 | [OpenClaw](./openclaw/) | SKILL.md + setup notes | ~15 min | Telegram |
 | [Hermes Agent](./hermes/) | SKILL.md + setup notes | ~15 min | Telegram |
 | [Generic CLI](./cli/) | POSIX shell script | ~2 min | None (writes response files) |
 
-None of these examples are tested against a running install. They're written from current agent documentation. If you find a discrepancy between an example and what your install actually does, please open an issue or PR.
+The Claude Code skill and the `rapture` command are part of the app and tested with it. The other examples are not tested against a running install. They're written from current agent documentation. If you find a discrepancy between an example and what your install actually does, please open an issue or PR.
 
 Everything below assumes notes are already landing in the folder. If they aren't yet, [docs/END-TO-END.md](../docs/END-TO-END.md) walks both capture paths from install to a first filed note.
 
@@ -26,6 +26,8 @@ The same shape:
 2. Watch the triaged subfolders (`Notes/`, `Links/`, `Tasks/`, `Ideas/`, `Journal/`, `Meetings/`) for new `.md` files. Skip `Links/Media/`: those are fetched transcript/article artifacts, not notes. `Meetings/` is different: a meeting note is first filed as a transcript, then rewritten and renamed when the user makes a summary (days later, possibly more than once). Key meeting notes by their `meeting_id` frontmatter, not by path, if you act on them.
 3. For each new note, read the YAML frontmatter (`captured`, `type`, and the optional `source`, `raw_media`, and `meeting_id` fields) and act on the note: file a task, summarize a link, review a journal entry, whatever your rules say.
 4. Record the note as handled (a log file, not a move) so it isn't acted on twice.
+
+The `rapture` command does steps 1, 2 and 4 for you: `rapture new` lists what is not handled yet, and `rapture done <path>` records it. It is part of the app: `/Applications/Rapture.app/Contents/Resources/Scripts/rapture`.
 
 The app already did the classifying, so the interesting work moves up a level: not "what is this note?" but "what should happen because of it?" Each example sketches starter actions per `type`; tune them to your own workflow.
 

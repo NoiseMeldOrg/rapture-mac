@@ -61,6 +61,8 @@ The output is intentionally plain: one Markdown file per capture (YAML header, t
 
 This means **any** LLM agentic system can consume the notes: Claude (Code or API), ChatGPT, Gemini, a local Llama, a Python script, a shell pipeline, an iOS Shortcut watching the iCloud sync of that folder. If it can read a file, it works.
 
+Two shortcuts sit on top of the folder (2026-12-27): the `rapture` command, for any assistant or script that can run one, and a skill that teaches Claude Code to use it. They exist because an assistant that has to read a folder of a thousand notes is slow and costly. They add no format of their own, and everything they show is in the plain files.
+
 The hard commitment now: **processing may be smart, output must stay neutral.** The app may use opt-in AI to classify and title a capture on the way in; it must never produce output only a specific vendor's tool can read, and it must never *require* AI — with every toggle off, every capture still files deterministically as plain Markdown.
 
 ## Distribution

@@ -1,11 +1,23 @@
 {
   "displayName": "Claude Code",
-  "description": "Claude Code reads your new notes the next time you open it and offers to act on them. Nothing runs in the background.",
+  "description": "Claude Code can find and use your notes, in any folder you work in. Nothing runs in the background.",
   "docs": [
     { "label": "Overview", "file": "README.md" },
-    { "label": "Action rules", "file": "CLAUDE.md" }
+    { "label": "Action rules", "file": "CLAUDE.md" },
+    { "label": "Skill", "file": "skill/rapture/SKILL.md" }
   ],
   "installs": [
+    {
+      "id": "claude-skill",
+      "name": "Teach Claude Code about your notes",
+      "description": "Adds the Rapture skill and the rapture command. Then ask in any folder: what came in from my phone this week? It also works in Agentic OS and other setups that run on Claude Code.",
+      "install": "Scripts/install-claude-skill.sh",
+      "uninstall": "Scripts/uninstall-claude-skill.sh",
+      "statusKey": "skill",
+      "requires": {
+        "cli": ["claude"]
+      }
+    },
     {
       "id": "claude-hook",
       "name": "Look at new notes when Claude Code opens",

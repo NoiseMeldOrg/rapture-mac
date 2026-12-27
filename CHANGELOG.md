@@ -4,6 +4,10 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [1.0.181] - 2026-12-27: Ask Claude about your notes
+
+Built from commit `0044408`. SHA-256: `550af2640817cc3cebb79d8154d9e6b3bb3426bae7627e5d6573b5033cce76d5`.
+
 **Ask Claude about your notes.** One button teaches Claude Code where your notes are and how to use them. Then ask, in any folder: "What came in from my phone this week that fits our projects?" It works in Agentic OS too.
 
 **A command for your tools.** `rapture new`, `rapture find`, `rapture done` and `rapture add` let any assistant or script use your notes without reading the whole folder.

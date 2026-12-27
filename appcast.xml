@@ -14,6 +14,19 @@
     <language>en</language>
     <!-- appcast:items -->
     <item>
+      <title>1.0.181</title>
+      <pubDate>Sun, 27 Dec 2026 15:07:53 +0000</pubDate>
+      <sparkle:version>1000181</sparkle:version>
+      <sparkle:shortVersionString>1.0.181</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/NoiseMeldOrg/rapture-mac/releases/tag/v1.0.181</link>
+      <description><![CDATA[
+<p><b>Ask Claude about your notes.</b> One button teaches Claude Code where your notes are and how to use them. Then ask, in any folder: "What came in from my phone this week that fits our projects?" It works in Agentic OS too.</p>
+<p><b>A command for your tools.</b> <code>rapture new</code>, <code>rapture find</code>, <code>rapture done</code> and <code>rapture add</code> let any assistant or script use your notes without reading the whole folder.</p>
+]]></description>
+      <enclosure url="https://github.com/NoiseMeldOrg/rapture-mac/releases/download/v1.0.181/Rapture-1.0.181.dmg" type="application/octet-stream" sparkle:edSignature="DGCIWANxqcgJBncyf5aa5Ncv4JyMo5Z5Xv52CTf0FN9i7I8Ow0smelzeuf7l6tz1hssSjWKSsUvDpbWmghZNDw==" length="5391291" />
+    </item>
+    <item>
       <title>1.0.177</title>
       <pubDate>Fri, 25 Dec 2026 22:20:35 +0000</pubDate>
       <sparkle:version>1000177</sparkle:version>

@@ -24,6 +24,10 @@ rsync -a --delete \
   --exclude='copy-integrations-resources.sh' \
   "${SRC}/Scripts/" "${DEST}/Scripts/"
 
+# The command is started by its name, so it must be allowed to run, whatever
+# the checkout did with file modes (git on some disks does not keep them).
+chmod +x "${DEST}/Scripts/rapture"
+
 rsync -a --delete \
   --exclude='._*' --exclude='.DS_Store' \
   "${SRC}/examples/" "${DEST}/examples/"

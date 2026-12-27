@@ -186,6 +186,12 @@ else
   echo "Note: no Sparkle.framework embedded; skipping nested-helper re-sign."
 fi
 
+# --- Stage 3c: the `rapture` command answers ---
+# 1.0.180 was built, signed and notarized with a command that could not start:
+# the file had lost its permission to run. The tests had not seen it.
+say "Stage 3c/11: the rapture command answers"
+run "$APP/Contents/Resources/Scripts/rapture" version
+
 # --- Stage 4: Verify signing ---
 say "Stage 4/11: verify codesign"
 run codesign --verify --deep --strict --verbose=2 "$APP"

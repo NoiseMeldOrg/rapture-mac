@@ -4,6 +4,10 @@ All notable changes to Rapture for Mac are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Changed
+
+- Setup and the README say that the first 30 notes from the iPhone app are free. The iPhone app needs its one-time unlock only after that (since iPhone version 1.0.541).
+
 ## [1.0.181] - 2026-12-27: Ask Claude about your notes
 
 Built from commit `0044408`. SHA-256: `550af2640817cc3cebb79d8154d9e6b3bb3426bae7627e5d6573b5033cce76d5`.

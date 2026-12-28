@@ -198,7 +198,7 @@ struct SetupWelcomeStep: View {
     private var help: String {
         appState.settings.settings.readMessages
             ? "“Hey Siri, text me…” works even while your iPhone is locked. Notes from the Rapture app work too."
-            : "Sending notes to your Mac needs the one-time unlock in the iPhone app. Texting yourself is free. Rapture won't read your Messages."
+            : "The first 30 notes from the iPhone app are free. After that, it needs the app's one-time unlock. Texting yourself is free. Rapture won't read your Messages."
     }
 
     private func scene(_ symbol: String, _ title: String, _ detail: String) -> some View {

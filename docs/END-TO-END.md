@@ -106,8 +106,8 @@ mode.
 **4. Turn on Mac delivery.** Settings, Destinations, Rapture Mac.
 
 > This one is the paid feature. Capture, transcription, formatting, search and
-> history are all free forever. Sending finished notes off the device is a
-> single one-time unlock, not a subscription.
+> history are all free forever. The first 30 finished notes sent off the device
+> are free too. After that it is a single one-time unlock, not a subscription.
 
 **5. The note appears in the same folder** as Path A, filed the same way.
 

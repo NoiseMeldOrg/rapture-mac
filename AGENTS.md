@@ -22,11 +22,26 @@ A macOS menu-bar app that captures Siri-dictated iMessages into `.txt` files on 
 
 This project is part of the Rapture product line. When making decisions about branding, file layout, versioning, distribution, or shared concepts (auth, subscriptions, settings persistence), **consult the iOS repo first** — `../rapture-ios/` — and mirror its conventions where they translate to macOS. Notably:
 
-- **Auto-versioning:** Mirror iOS's git-commit-count scheme (see `../rapture-ios/Rapture/Scripts/set_git_version.sh`) once distribution lands (Phase 14).
+- **Versions:** `1.0.<commit count on main>` today, made by `Scripts/set_git_version.sh` as in the iPhone app. From 1.1 on, see "Version numbers" below.
 - **Signing team:** `P8PLTH44DF` (shared with rapture-ios).
 - **Notarization API key:** `GX6DYX9S2M` (shared; see `~/.appstoreconnect/private_keys/`).
 - **Bundle ID convention:** `noisemeld.RaptureMac` (mirrors iOS's `noisemeld.Rapture`). Debug builds use `noisemeld.RaptureMac.debug` so macOS keeps their privacy grants apart from the installed app's; never give the two builds the same identifier (see CONTRIBUTING.md → "Running a local build interactively").
 - **App icon:** Reuse the iOS app icon at `../rapture-ios/Rapture/Rapture/Assets.xcassets/AppIcon.appiconset`. M1 (Xcode scaffold) copies it into `RaptureMac/Resources/Assets.xcassets/AppIcon.appiconset` rather than designing a new one — keeps the product family visually consistent and removes a real M1 task. The macOS `.icns` is built from the same source set automatically by Xcode's asset compiler.
+
+## Version numbers
+
+The same rule for the iPhone, Android and Mac apps. It starts with 1.1. Until then this app stays on `1.0.<commit count on main>`, repairs too.
+
+The number people see is `FIRST.MIDDLE.LAST`, and it means the same in all three apps:
+
+| Number | When it goes up | Example |
+|---|---|---|
+| Middle | A meaningful change. iPhone, Android and Mac go up together and come out on the same day. The last number starts again at 0 | 1.0 to 1.1.0 |
+| Last | A repair in one app. Only that app goes up, by 1 | 1.1.0 to 1.1.1 |
+| First | Rapture becomes something really new. Very rare | 1.x to 2.0.0 |
+
+- **The maintainer decides when the middle or the first number goes up.** Ask; never raise it yourself.
+- **The build number stays as it is:** 1,000,000 plus the commit count on `main`. The stores and the Mac updater need it to go up each time, so never start it again.
 
 ## Tech stack summary
 
